@@ -226,6 +226,10 @@ button { cursor: pointer; }
 .coin-row .sym.accent { color: var(--accent); }
 .coin-row .sub { font-size: 11px; color: var(--text-dim); line-height: 1.4; }
 .coin-row .right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.coin-row .cap-inline, .token-card .cap-inline {
+  font-size: 11px; color: var(--text-dim); font-weight: 500; white-space: nowrap;
+}
+.token-card .sub { font-size: 11px; color: var(--text-dim); line-height: 1.4; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .risk { color: var(--red); font-weight: 600; }
 .chip {

@@ -306,6 +306,13 @@ function formatUsd(n, kind) {
   }
   return sign + "$" + v.toPrecision(4).replace(/e-/, "e−");
 }
+function formatCap(coin) {
+  const mc = num(coin.mc);
+  if (mc != null && mc > 0) return formatUsd(mc, "size") + " MC";
+  const fdv = num(coin.fdv);
+  if (fdv != null && fdv > 0) return formatUsd(fdv, "size") + " FDV";
+  return "—";
+}
 function formatPct(n) {
   if (n == null || !Number.isFinite(n)) return "—";
   const sign = n > 0 ? "+" : n < 0 ? "−" : "";
@@ -1244,6 +1251,7 @@ function coinRow(coin, { tab }) {
   });
   const name = h("div", { class: "name-row" },
     h("span", { class: "sym accent", text: coin.symbol || "—" }),
+    h("span", { class: "cap-inline mono", text: "· " + formatCap(coin) }),
     h("span", { class: "chip", text: coin.chainLabel || "" })
   );
   if (isDuplicateTicker(coin) || tab === "smart") name.append(h("span", { class: "chip", text: shortCa(coin.address) }));
@@ -1252,8 +1260,7 @@ function coinRow(coin, { tab }) {
     h("div", {}, name, h("div", { class: "sub", text: sub })),
     h("div", { class: "right" },
       h("div", { class: "mono", text: formatUsd(coin.price) }),
-      h("div", { class: "mono " + pctClass(chg), text: formatPct(chg) }),
-      h("div", { class: "mono", style: { fontSize: "11px", color: "var(--text-mute)" }, text: "MC " + formatUsd(coin.mc ?? coin.fdv, "size") })
+      h("div", { class: "mono " + pctClass(chg), text: formatPct(chg) })
     )
   );
   return row;
@@ -1271,7 +1278,10 @@ function tokenCard(coin) {
         h("span", { class: "chip", text: coin.chainLabel }),
         risks[0] ? h("span", { class: "chip risk", text: risks[0] }) : null
       ),
-      h("div", { class: "sub", text: coin.name })
+      h("div", { class: "sub" },
+        (coin.name || coin.symbol || "—") + " · ",
+        h("span", { class: "cap-inline mono", text: formatCap(coin) })
+      )
     ),
     h("div", { class: "right" },
       h("div", { class: "mono", text: formatUsd(coin.price) }),
