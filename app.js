@@ -37,6 +37,7 @@ const MAJORS_SPEC = [
 const NAV = [
   { id: "alerts", label: "Live Alerts", kind: "snap" },
   { id: "terminal", label: "Terminal", kind: "live" },
+  { id: "early", label: "Early Runner", kind: "live" },
   { id: "accumulation", label: "Accumulation", kind: "snap" },
   { id: "flow", label: "Flow", kind: "live" },
   { id: "watchlist", label: "Watchlist", kind: "live" },
@@ -51,6 +52,7 @@ const NAV = [
 
 const MOBILE_TABS = [
   { id: "trending", label: "Trending" },
+  { id: "early", label: "Early" },
   { id: "alerts", label: "Alerts" },
   { id: "accumulation", label: "Accum." },
   { id: "charts", label: "Charts" },
@@ -77,13 +79,19 @@ const GT_NET = {
 const GMGN_CHAIN = { solana: "sol", ethereum: "eth", eth: "eth", bsc: "bsc", base: "base" };
 const LS_WATCH = "smt-watchlist-v1";
 const LS_ALERTS = "smt-alerts-v1";
+const LS_TREND_WIN = "smt-trend-win-v1";
+const LS_EARLY_FIRED = "smt-early-fired-v1";
 
 const state = {
   nav: "terminal",
   mobileTab: "trending",
   listTab: "trending",
+  trendWin: (function () { const v = loadJson(LS_TREND_WIN, "5m"); return v === "1h" || v === "24h" ? v : "5m"; })(),
   majors: [], majorsAt: null, majorsErr: null,
   trending: [], trendingAt: null, trendingErr: null,
+  trendingByWin: { "5m": [], "1h": [], "24h": [] },
+  trendingAtByWin: { "5m": null, "1h": null, "24h": null },
+  trendingErrByWin: { "5m": null, "1h": null, "24h": null },
   newPools: [], newPoolsAt: null, newPoolsErr: null,
   boosts: [], boostsAt: null, boostsErr: null, boostPrices: {},
   selected: null,
@@ -339,6 +347,9 @@ function findLiveToken(net, addr) {
   if (!addr) return null;
   const wantNet = capDsChain(net);
   const lists = [state.trending, state.newPools];
+  if (state.trendingByWin) {
+    lists.push(state.trendingByWin["5m"], state.trendingByWin["1h"], state.trendingByWin["24h"]);
+  }
   if (typeof whale !== "undefined") lists.push(whale.globalPools);
   if (typeof fib !== "undefined") lists.push(fib.candidates);
   if (state.selected) lists.push([state.selected]);
@@ -419,8 +430,8 @@ function refreshVisibleCaps() {
   if (softRefreshLiveLists()) { /* list + chart stats */ }
   if (typeof onWhaleView === "function" && onWhaleView()) refreshWhaleBody();
   if (typeof onTrackedView === "function" && onTrackedView()) refreshTrackedBody();
-  const views = ["watchlist", "fib", "alerts", "accumulation", "flow", "kol"];
-  if (views.includes(state.nav) || (isMobile() && ["watchlist", "fib", "alerts", "accumulation"].includes(state.mobileTab))) {
+  const views = ["watchlist", "fib", "alerts", "accumulation", "flow", "kol", "early"];
+  if (views.includes(state.nav) || (isMobile() && ["watchlist", "fib", "alerts", "accumulation", "early"].includes(state.mobileTab))) {
     renderWorkspace();
   }
 }
@@ -454,7 +465,13 @@ async function flushCapQueue() {
           const now = Date.now();
           for (const a of batch) {
             const p = best[a];
-            capCache.set(chain + ":" + a, { mc: num(p?.marketCap), fdv: num(p?.fdv), at: now, checked: true });
+            capCache.set(chain + ":" + a, {
+              mc: num(p?.marketCap), fdv: num(p?.fdv), at: now, checked: true,
+              chgM5: num(p?.priceChange?.m5), chgH1: num(p?.priceChange?.h1),
+              volM5: num(p?.volume?.m5), liq: num(p?.liquidity?.usd),
+              buysM5: num(p?.txns?.m5?.buys), sellsM5: num(p?.txns?.m5?.sells),
+              createdAt: p?.pairCreatedAt || null,
+            });
             if (p) filled = true;
             if (tracked.mintInfo && tracked.mintInfo[a]) {
               tracked.mintInfo[a].mc = num(p?.marketCap);
@@ -777,28 +794,80 @@ async function loadMajors() {
   }
 }
 
-async function loadTrending() {
+function trendingList(win) { return state.trendingByWin[win] || []; }
+function trendUrl(win) {
+  const q = "include=base_token,quote_token,dex";
+  if (win === "5m" || win === "1h") return GT + "/networks/solana/trending_pools?duration=" + win + "&" + q;
+  return GT + "/networks/solana/trending_pools?" + q;
+}
+function setTrendWinList(win, list, at, err) {
+  state.trendingByWin[win] = list || [];
+  state.trendingAtByWin[win] = at || null;
+  state.trendingErrByWin[win] = err || null;
+  if (win === state.trendWin) {
+    state.trending = state.trendingByWin[win];
+    state.trendingAt = at || null;
+    state.trendingErr = err || null;
+  }
+}
+function setTrendWin(win) {
+  if (win !== "5m" && win !== "1h" && win !== "24h") return;
+  state.trendWin = win;
+  saveJson(LS_TREND_WIN, win);
+  state.trending = trendingList(win);
+  state.trendingAt = state.trendingAtByWin[win];
+  state.trendingErr = state.trendingErrByWin[win];
+  renderWorkspace(); renderStatus();
+  if (!trendingList(win).length) loadTrendingWindow(win);
+}
+function mapTrendPools(data, win) {
+  return (data.data || []).map((p, i) => {
+    const t = poolToToken(p, data.included);
+    if (!t || !t.address) return null;
+    t.trendRank = Object.assign({}, t.trendRank, { [win]: i + 1 });
+    return t;
+  }).filter(Boolean);
+}
+async function loadTrendingWindow(win) {
   try {
-    const data = await fetchJson(GT + "/networks/solana/trending_pools?include=base_token,quote_token,dex");
-    state.trending = (data.data || []).map((p) => poolToToken(p, data.included)).filter((t) => t.address);
-    state.trendingAt = new Date();
-    state.trendingErr = null;
-    const firstPick = !state.selected && state.trending[0];
+    const data = await fetchJson(trendUrl(win));
+    setTrendWinList(win, mapTrendPools(data, win), new Date(), null);
+    const vis = trendingList(state.trendWin);
+    const firstPick = !state.selected && win === state.trendWin && vis[0];
     if (firstPick) {
-      await selectToken(state.trending[0]);
+      await selectToken(vis[0]);
     } else {
-      maybeRefreshSelectedFromList(state.trending);
+      maybeRefreshSelectedFromList(vis);
       if (!softRefreshLiveLists()) {
-        if (["alerts", "accumulation", "flow"].includes(state.nav) || (isMobile() && state.mobileTab === "alerts")) renderWorkspace();
-      }
+        if (["alerts", "accumulation", "flow", "early"].includes(state.nav) || (isMobile() && (state.mobileTab === "alerts" || state.mobileTab === "early"))) renderWorkspace();
+      } else if (onEarlyView()) renderWorkspace();
     }
     renderStatus();
-    checkCustomAlerts(state.trending);
+    const union = [];
+    const seen = new Set();
+    for (const w of ["5m", "1h", "24h"]) {
+      for (const t of trendingList(w)) {
+        if (!seen.has(t.id)) { seen.add(t.id); union.push(t); }
+      }
+    }
+    checkCustomAlerts(union.length ? union : vis);
+    if (typeof rebuildEarly === "function") rebuildEarly();
   } catch (e) {
     if (e.name === "AbortError") return;
-    state.trendingErr = e.message;
+    setTrendWinList(win, trendingList(win), state.trendingAtByWin[win], e.message);
     renderWorkspace(); renderStatus();
   }
+}
+async function loadTrending() { return loadTrendingWindow(state.trendWin || "5m"); }
+async function loadTrendingCycle() {
+  const primary = (state.listTab === "trending" && (state.nav === "terminal" || state.mobileTab === "trending")) ? (state.trendWin || "5m") : "5m";
+  const rest = ["5m", "1h", "24h"].filter((w) => w !== primary);
+  if (onEarlyView() && (!state.newPoolsAt || Date.now() - state.newPoolsAt.getTime() > 90000)) rest.push("new");
+  const secondary = rest[(state._trendRot = (state._trendRot || 0) + 1) % rest.length];
+  await loadTrendingWindow(primary);
+  if (gtBlocked()) return;
+  if (secondary === "new") await loadNewPools();
+  else await loadTrendingWindow(secondary);
 }
 
 async function loadNewPools() {
@@ -808,6 +877,7 @@ async function loadNewPools() {
     state.newPoolsAt = new Date();
     state.newPoolsErr = null;
     if (state.listTab === "new" && !softRefreshLiveLists() && onLiveTerminal()) renderWorkspace();
+    if (typeof rebuildEarly === "function") rebuildEarly();
   } catch (e) {
     if (e.name === "AbortError") return;
     state.newPoolsErr = e.message;
@@ -1146,6 +1216,7 @@ function renderAll() {
 function goNav(id) {
   state.nav = id;
   if (id === "terminal") state.mobileTab = "trending";
+  else if (id === "early") state.mobileTab = "early";
   else if (id === "alerts") state.mobileTab = "alerts";
   else if (id === "accumulation") state.mobileTab = "accumulation";
   else if (id === "watchlist") state.mobileTab = "watchlist";
@@ -1156,6 +1227,10 @@ function goNav(id) {
   syncHlHash(id);
   renderAll();
   if (id === "fib") maybeKickFib();
+  if (id === "early") {
+    if (!state.newPools.length) loadNewPools();
+    rebuildEarly();
+  }
 }
 
 function renderNav() {
@@ -1180,6 +1255,7 @@ function renderMobileTabs() {
       onclick: () => {
         state.mobileTab = item.id;
         if (item.id === "trending") { state.nav = "terminal"; state.listTab = "trending"; }
+        else if (item.id === "early") state.nav = "early";
         else if (item.id === "alerts") state.nav = "alerts";
         else if (item.id === "accumulation") state.nav = "accumulation";
         else if (item.id === "charts") state.nav = "terminal";
@@ -1191,6 +1267,7 @@ function renderMobileTabs() {
         syncHlHash(state.nav);
         renderAll();
         if (item.id === "fib") maybeKickFib();
+        if (item.id === "early") { if (!state.newPools.length) loadNewPools(); rebuildEarly(); }
       },
     }, item.label));
   }
@@ -1251,16 +1328,16 @@ function currentList() {
     });
   }
   if (state.listTab === "smart") return snapshotCoins();
-  return state.trending;
+  return trendingList(state.trendWin);
 }
 function listUpdated() {
   if (state.listTab === "new") return stamp("LIVE", state.newPoolsAt, state.newPoolsErr);
   if (state.listTab === "boosted") return stamp("LIVE", state.boostsAt, state.boostsErr);
   if (state.listTab === "smart") return "SNAPSHOT as of " + (state.smart?.asOfET || "—");
-  return stamp("LIVE", state.trendingAt, state.trendingErr);
+  return stamp("LIVE", state.trendingAtByWin[state.trendWin] || state.trendingAt, state.trendingErrByWin[state.trendWin] || state.trendingErr);
 }
 function listNote() {
-  if (state.listTab === "trending") return "GeckoTerminal Solana trending pools, refreshed about every 60s. Click a row to load its live chart and trades.";
+  if (state.listTab === "trending") return "GeckoTerminal Solana trending pools for the " + state.trendWin + " window, refreshed about every 60s (other windows on a slower stagger). Click a row to load its live chart and trades.";
   if (state.listTab === "new") return "GeckoTerminal Solana new pools, refreshed about every 60s. These are freshly created pools, not a smart-money signal.";
   if (state.listTab === "boosted") return "DexScreener latest token boosts (Solana). Boost amount is paid promotion, not organic flow. Prices from DexScreener when available.";
   return "GMGN Solana Trending 1h captured at " + (state.smart?.asOfET || "—") + ". Prices and holder-risk figures are from that snapshot, not live. Duplicate tickers (SolanaOS, Sakura) have different CAs and are likely copycats. Smart-wallet and KOL counts: — (not shown in the capture).";
@@ -1281,6 +1358,7 @@ function renderWorkspace() {
   destroyChart();
 
   if (view === "terminal" || view === "charts" || view === "m-trending") ws.append(renderTerminal(view));
+  else if (view === "early") ws.append(renderEarly());
   else if (view === "alerts") ws.append(renderAlerts());
   else if (view === "accumulation") ws.append(renderAccumulation());
   else if (view === "flow") ws.append(renderFlow());
@@ -1330,9 +1408,19 @@ function renderListPanel() {
       },
     }, labels[t]));
   }
+  const winSeg = h("div", { class: "seg trend-win" });
+  if (state.listTab === "trending") {
+    for (const w of ["5m", "1h", "24h"]) {
+      winSeg.append(h("button", {
+        class: state.trendWin === w ? "active" : "",
+        type: "button",
+        onclick: () => setTrendWin(w),
+      }, w));
+    }
+  }
   panel.append(
     h("div", { class: "panel-head" },
-      h("h2", { text: "Tokens" }), seg,
+      h("h2", { text: "Tokens" }), seg, winSeg,
       h("span", { class: "panel-updated", id: "list-updated", text: listUpdated() })
     ),
     h("div", { class: "panel-note", text: listNote() }),
@@ -2199,6 +2287,7 @@ async function loadFibCandidates({ force } = {}) {
   const errors = [];
   const add = (list) => { for (const t of list || []) gathered.push(t); };
   add(state.trending);
+  add(trendingList("5m").slice(0, 10));
   add(state.newPools);
   if (scope === "all") add(whale.globalPools);
   const jobs = [];
@@ -2709,9 +2798,42 @@ const whale = {
 };
 function saveWhale() { saveJson(LS_WHALE, { threshold: whale.threshold, scope: whale.scope, side: whale.side }); }
 
+function mergePoolLists(lists) {
+  const best = new Map();
+  for (const list of lists) {
+    for (const t of list || []) {
+      if (!t || !t.pool || !t.address) continue;
+      const id = (t.network || "solana") + ":" + t.pool;
+      const cur = best.get(id);
+      if (!cur) best.set(id, t);
+    }
+  }
+  return [...best.values()];
+}
 function whalePools() {
-  const src = whale.scope === "all" ? whale.globalPools : state.trending;
-  return src.filter((p) => p.pool && p.address).slice(0, WHALE_MAX_POOLS);
+  if (whale.scope === "all") return (whale.globalPools || []).filter((p) => p.pool && p.address).slice(0, WHALE_MAX_POOLS);
+  const five = trendingList("5m").slice(0, WHALE_MAX_POOLS);
+  const rest = trendingList(state.trendWin === "5m" ? "24h" : state.trendWin);
+  const merged = mergePoolLists([five, rest, state.trending]);
+  const preferred = new Set(five.map((t) => t.pool));
+  merged.sort((a, b) => (preferred.has(b.pool) ? 1 : 0) - (preferred.has(a.pool) ? 1 : 0));
+  return merged.filter((p) => p.pool && p.address).slice(0, WHALE_MAX_POOLS);
+}
+function poolAgeMs(tok) {
+  if (!tok || !tok.createdAt) return null;
+  const t = new Date(tok.createdAt).getTime();
+  return Number.isFinite(t) ? Date.now() - t : null;
+}
+function isYoungPool(tok) {
+  const age = poolAgeMs(tok);
+  return age != null && age < 30 * 60 * 1000;
+}
+function whaleQualifies(tok, usd, wallet) {
+  if (usd == null) return false;
+  if (usd >= whale.threshold) return { keep: true, smart: null };
+  const entry = tok && isYoungPool(tok) && usd >= 150 ? trackedEntryFor(wallet) : null;
+  if (entry) return { keep: true, smart: entry };
+  return { keep: false, smart: null };
 }
 async function loadWhaleGlobal() {
   if (whale.scope !== "all") return;
@@ -2735,7 +2857,8 @@ async function whaleTick() {
       const a = t.attributes || {};
       const usd = num(a.volume_in_usd);
       if (tok.network === "solana") trackTradeMatch(a, tok, net);
-      if (usd == null || usd < whale.threshold) continue;
+      const q = whaleQualifies(tok, usd, a.tx_from_address || "");
+      if (!q.keep) continue;
       const key = net + ":" + a.tx_hash + ":" + a.kind + ":" + tok.pool;
       if (whale.trades.has(key)) continue;
       whale.trades.set(key, {
@@ -2744,6 +2867,8 @@ async function whaleTick() {
         symbol: tok.symbol, name: tok.name, address: tok.address, pool: tok.pool, chainLabel: tok.chainLabel,
         price: a.kind === "sell" ? num(a.price_from_in_usd) : num(a.price_to_in_usd),
         mc: tok.mc, fdv: tok.fdv,
+        smart: q.smart || null,
+        smartTag: q.smart ? trackedTag(q.smart) : null,
       });
       if (a.kind !== "sell" && new Date(a.block_timestamp).getTime() > Math.max(PAGE_START, Date.now() - 180000)) {
         notifyAlert("whale", "Whale buy", tok.symbol + capSuffix(tok) + " " + formatUsd(usd, "size") + " by " + shortCa(a.tx_from_address || ""));
@@ -2761,7 +2886,7 @@ async function whaleTick() {
 }
 function pruneWhales() {
   const cutoff = Date.now() - WHALE_WINDOW_MS;
-  const rows = [...whale.trades.values()].filter((r) => new Date(r.t).getTime() >= cutoff && r.usd >= whale.threshold);
+  const rows = [...whale.trades.values()].filter((r) => new Date(r.t).getTime() >= cutoff && (r.usd >= whale.threshold || (r.smart && r.usd >= 150)));
   rows.sort((a, b) => new Date(b.t) - new Date(a.t));
   whale.trades = new Map(rows.slice(0, WHALE_KEEP).map((r) => [r.key, r]));
 }
@@ -2893,7 +3018,7 @@ function whaleBody() {
       h("td", { text: r.chainLabel }),
       h("td", { class: r.side === "buy" ? "side-buy" : "side-sell", text: r.side === "buy" ? "Buy" : "Sell" }),
       h("td", { class: "num", text: formatUsd(r.usd, "size") }),
-      h("td", {}, walletLink(r), isRepeat ? h("span", { class: "chip whale", text: "repeat whale ×" + s.buys }) : null, tracked.byFull.has(r.wallet) ? h("span", { class: "chip tracked", text: tracked.byFull.get(r.wallet).top ? "top-15 profitable wallet" : "tracked smart wallet" }) : null),
+      h("td", {}, walletLink(r), isRepeat ? h("span", { class: "chip whale", text: "repeat whale ×" + s.buys }) : null, r.smart ? h("span", { class: "chip tracked", text: r.smartTag === "top-15 profitable wallet" || (r.smart && r.smart.top) ? "smart · top-15" : "smart" }) : (tracked.byFull.has(r.wallet) ? h("span", { class: "chip tracked", text: tracked.byFull.get(r.wallet).top ? "top-15 profitable wallet" : "tracked smart wallet" }) : null)),
       h("td", {}, tokenLinks(r))
     ));
   }
@@ -2923,7 +3048,7 @@ function whaleCard(r, s) {
           h("span", { class: "chip", text: r.chainLabel }),
           h("span", { class: r.side === "buy" ? "chip up" : "chip down", text: r.side === "buy" ? "Buy" : "Sell" }),
           isRepeat ? h("span", { class: "chip whale", text: "repeat ×" + s.buys }) : null,
-          tracked.byFull.has(r.wallet) ? h("span", { class: "chip tracked", text: tracked.byFull.get(r.wallet).top ? "top-15 profitable" : "tracked" }) : null
+          r.smart ? h("span", { class: "chip tracked", text: (r.smart.top ? "smart · top-15" : "smart") }) : (tracked.byFull.has(r.wallet) ? h("span", { class: "chip tracked", text: tracked.byFull.get(r.wallet).top ? "top-15 profitable" : "tracked" }) : null)
         ),
         h("div", { class: "sub" }, formatEtClock(r.t) + " · ", walletLink(r))
       ),
@@ -2963,7 +3088,7 @@ function chartVisible() {
 const LS_NOTIFY = "smt-notify-v1";
 const PAGE_START = Date.now();
 const notifyCfg = Object.assign(
-  { mute: false, sound: false, browser: false, whale: true, tracked: true, price: true, fib: true },
+  { mute: false, sound: false, browser: false, whale: true, tracked: true, price: true, fib: true, early: true },
   loadJson(LS_NOTIFY, {})
 );
 const notifyLog = { lastByKind: {}, recent: [], suppressed: 0 };
@@ -2978,7 +3103,7 @@ function beep(kind) {
     const o = audioCtx.createOscillator();
     const g = audioCtx.createGain();
     o.type = "sine";
-    o.frequency.value = kind === "tracked" ? 880 : kind === "price" ? 660 : kind === "fib" ? 740 : 520;
+    o.frequency.value = kind === "tracked" ? 880 : kind === "price" ? 660 : kind === "fib" ? 740 : kind === "early" ? 980 : 520;
     g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.35);
@@ -3031,7 +3156,8 @@ function renderNotifyPanel() {
     tog("whale", "Whale-flow buys at or above your Whale Flow minimum"),
     tog("tracked", "Top-15 profitable / tracked wallet buys"),
     tog("price", "Watchlist / custom price alerts"),
-    tog("fib", "Fib pullback: first time price reaches a 0.618 / 0.786 / 0.886 level")
+    tog("fib", "Fib pullback: first time price reaches a 0.618 / 0.786 / 0.886 level"),
+    tog("early", "Early Runner: safety gates plus 5m volume and one extra signal")
   );
   panel.append(body, h("div", { class: "panel-note", text: "Saved in this browser. Throttled to one alert per type every 20 seconds and 8 per 5 minutes; extra alerts are counted, not lost from the feeds. Alerts only run while this site is open in a tab." }));
   return panel;
@@ -3120,10 +3246,55 @@ function parseRugcheck(d) {
   for (const r of Array.isArray(d.risks) ? d.risks : []) {
     flags.push(flag(r.level === "danger" ? "red" : r.level === "warn" ? "amber" : "unknown", r.name || "Risk", r.value || (r.level || ""), r.description || "", { danger: r.level === "danger" }));
   }
+  const metrics = rugcheckMetrics(d, holders, lpPct, mintA, freezeA);
   return {
     source: "RugCheck", url: "https://rugcheck.xyz/tokens/" + d.mint, flags,
     holders: num(d.totalHolders), score: num(d.score_normalised),
     danger: flags.some((f) => f.danger),
+    metrics,
+  };
+}
+function rugcheckMetrics(d, holders, lpPctFlag, mintA, freezeA) {
+  const markets = Array.isArray(d.markets) ? d.markets : [];
+  let lockedUsd = 0, totalUsd = 0, pumpLocked = null, hasPumpMarket = false;
+  for (const m of markets) {
+    const lp = m.lp || {};
+    const usd = (num(lp.quoteUSD) || 0) + (num(lp.baseUSD) || 0);
+    const pct = num(lp.lpLockedPct);
+    totalUsd += usd;
+    if (pct != null) lockedUsd += usd * (pct / 100);
+    const typ = String(m.marketType || "").toLowerCase();
+    if (/pump/.test(typ)) {
+      hasPumpMarket = true;
+      if (pct != null) pumpLocked = Math.max(pumpLocked || 0, pct);
+    }
+  }
+  const weightedLp = totalUsd > 0 ? (lockedUsd / totalUsd) * 100 : num(d.lpLockedPct);
+  const launch = d.launchpad || {};
+  const pumpLaunch = /pump/i.test(String(launch.platform || launch.name || ""));
+  const top10 = holders.length ? holders.slice(0, 10).reduce((s, x) => s + (num(x.pct) || 0), 0) : null;
+  const top1 = holders.length ? num(holders[0].pct) : null;
+  const insiderPct = holders.reduce((s, x) => s + (x.insider ? (num(x.pct) || 0) : 0), 0);
+  const insiderN = holders.filter((x) => x.insider).length;
+  let sniperPct = null, sniperApprox = false;
+  for (const r of Array.isArray(d.risks) ? d.risks : []) {
+    if (!/sniper/i.test(String(r.name || r.description || ""))) continue;
+    const parsed = num(r.value) ?? num(String(r.value || "").replace(/[^\d.]/g, ""));
+    if (parsed != null) { sniperPct = parsed > 1 && parsed <= 100 ? parsed : parsed * 100; break; }
+  }
+  if (sniperPct == null) { sniperPct = insiderPct; sniperApprox = true; }
+  const gi = num(d.graphInsidersDetected) || 0;
+  const nets = d.insiderNetworks;
+  const netFlag = Array.isArray(nets) ? nets.length > 0 : !!(nets && typeof nets === "object" && Object.keys(nets).length);
+  const bundle = gi > 0 || netFlag || (Array.isArray(d.risks) && d.risks.some((r) => /bundle|insider network/i.test(String(r.name || "") + " " + String(r.description || ""))));
+  return {
+    mintRevoked: mintA === undefined ? null : !mintA,
+    freezeRevoked: freezeA === undefined ? null : !freezeA,
+    lpPct: weightedLp != null ? weightedLp : lpPctFlag,
+    pumpLocked, hasPumpMarket, pumpLaunch,
+    top10Pct: top10, top1Pct: top1,
+    insiderPct, insiderN, sniperPct, sniperApprox,
+    graphInsiders: gi, bundle,
   };
 }
 function parseGoplus(r) {
@@ -3848,6 +4019,385 @@ function renderHlSmart() {
   return wrap;
 }
 
+
+/* ---------- Early Runner (5m/1h trending + safety gates) ---------- */
+const EARLY_MAX_AGE_MS = 6 * 3600000;
+const EARLY_YOUNG_MS = 30 * 60 * 1000;
+const EARLY_ALERT_GAP_MS = 2 * 3600000;
+const EARLY_MIN_MC = 40000;
+const EARLY_MIN_LIQ = 8000;
+const EARLY_MIN_VOL5 = 20000;
+const EARLY_MIN_RATIO = 1.2;
+const EARLY_MIN_BUYS = 100;
+const EARLY_MIN_VEL = 50;
+const early = {
+  rows: [],
+  at: null,
+  err: null,
+  fired: loadJson(LS_EARLY_FIRED, {}),
+  rugQueue: [],
+  rugBusy: false,
+};
+function onEarlyView() {
+  return isMobile() ? state.mobileTab === "early" : state.nav === "early";
+}
+function inQuietHours(now) {
+  const d = now || new Date();
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(d));
+  const h = hour === 24 ? 0 : hour;
+  return h >= 0 && h < 8;
+}
+function saveEarlyFired() {
+  const cutoff = Date.now() - 48 * 3600000;
+  for (const k of Object.keys(early.fired)) if (early.fired[k] < cutoff) delete early.fired[k];
+  saveJson(LS_EARLY_FIRED, early.fired);
+}
+function applyDsEnrich(tok) {
+  const hit = capFromCache(tok.network || "solana", tok.address);
+  const raw = tok.address ? capCache.get(capCacheKey(tok.network || "solana", tok.address)) : null;
+  if (!raw || !raw.checked) return tok;
+  const out = Object.assign({}, tok);
+  if ((num(out.mc) == null || !(out.mc > 0)) && raw.mc > 0) out.mc = raw.mc;
+  if ((num(out.fdv) == null || !(out.fdv > 0)) && raw.fdv > 0) out.fdv = raw.fdv;
+  if ((num(out.liquidity) == null || !(out.liquidity > 0)) && raw.liq > 0) out.liquidity = raw.liq;
+  if (raw.volM5 != null && !(num(out.vol?.m5) > 0)) out.vol = Object.assign({}, out.vol, { m5: raw.volM5 });
+  if (raw.chgM5 != null && out.chg?.m5 == null) out.chg = Object.assign({}, out.chg, { m5: raw.chgM5, h1: out.chg?.h1 ?? raw.chgH1 });
+  if ((raw.buysM5 != null || raw.sellsM5 != null) && !(num(out.tx?.m5?.buys) > 0)) {
+    out.tx = Object.assign({}, out.tx, { m5: Object.assign({}, out.tx?.m5, { buys: raw.buysM5 ?? out.tx?.m5?.buys, sells: raw.sellsM5 ?? out.tx?.m5?.sells }) });
+  }
+  if (!out.createdAt && raw.createdAt) out.createdAt = typeof raw.createdAt === "number" ? new Date(raw.createdAt).toISOString() : raw.createdAt;
+  return out;
+}
+function earlyCandidatePool() {
+  const byId = new Map();
+  const add = (list, win) => {
+    (list || []).forEach((t, i) => {
+      if (!t || !t.address || (t.network || "solana") !== "solana") return;
+      const id = "solana:" + t.address;
+      const age = poolAgeMs(t);
+      if (age != null && age > EARLY_MAX_AGE_MS) return;
+      const cur = byId.get(id);
+      const rank = (t.trendRank && t.trendRank[win]) || (win === "5m" ? i + 1 : null);
+      if (!cur) {
+        const row = Object.assign({}, t, { trendRank: Object.assign({}, t.trendRank) });
+        if (win && rank) row.trendRank[win] = rank;
+        byId.set(id, row);
+      } else {
+        if (win && rank && !cur.trendRank[win]) cur.trendRank[win] = rank;
+        if ((num(t.liquidity) || 0) > (num(cur.liquidity) || 0)) {
+          const ranks = Object.assign({}, cur.trendRank, t.trendRank);
+          if (win && rank) ranks[win] = rank;
+          byId.set(id, Object.assign({}, t, { trendRank: ranks }));
+        }
+      }
+    });
+  };
+  add(trendingList("5m"), "5m");
+  add(trendingList("1h"), "1h");
+  add(state.newPools, null);
+  return [...byId.values()].map(applyDsEnrich);
+}
+function earlyCheapPass(tok) {
+  const reasons = [];
+  const mc = tokenCap(tok);
+  const liq = num(tok.liquidity) || 0;
+  const vol5 = num(tok.vol?.m5) || 0;
+  const age = poolAgeMs(tok);
+  const inTrend = !!(tok.trendRank && (tok.trendRank["5m"] || tok.trendRank["1h"]));
+  if (mc == null || mc < EARLY_MIN_MC) reasons.push("MC " + (mc == null ? "—" : formatUsd(mc, "size")) + " (need $40K)");
+  if (liq < EARLY_MIN_LIQ) reasons.push("Liq " + formatUsd(liq, "size") + " (need $8K)");
+  if (vol5 < EARLY_MIN_VOL5) reasons.push("5m vol " + formatUsd(vol5, "size") + " (need $20K)");
+  if (age == null) reasons.push("age unknown");
+  else if (age > EARLY_YOUNG_MS && !inTrend) reasons.push("older than 30m and not trending");
+  else if (age > EARLY_MAX_AGE_MS) reasons.push("older than 6h");
+  return { ok: reasons.length === 0, reasons, mc, liq, vol5, age, inTrend };
+}
+function earlySig04(tok, cheap) {
+  const w = tok.tx?.m5 || {};
+  const buys = num(w.buys);
+  const sells = num(w.sells);
+  const uniq = num(w.buyers);
+  const r = ratio(buys, sells);
+  const buyCount = uniq != null && uniq > 0 ? uniq : buys;
+  const reasons = [];
+  if (!cheap.ok) return { ok: false, reasons: cheap.reasons, ratio: r, buys, uniq };
+  if (r == null || r < EARLY_MIN_RATIO) reasons.push("5m buy/sell " + (r == null ? "—" : formatRatio(buys, sells)) + " (need 1.2×)");
+  if (buyCount == null || buyCount < EARLY_MIN_BUYS) reasons.push((uniq != null ? "unique buyers " : "5m buys ") + (buyCount == null ? "—" : String(buyCount)) + " (need 100)");
+  return { ok: reasons.length === 0, reasons, ratio: r, buys, uniq, buyCount };
+}
+function earlyVel(tok) {
+  const v = num(tok.chg?.m5);
+  return v;
+}
+function earlySmartCount(tok) {
+  const addr = tok.address;
+  const wallets = new Set();
+  const add = (wallet, side) => {
+    if (!wallet || side === "sell") return;
+    const e = trackedEntryFor(wallet);
+    if (e) wallets.add(e._full || wallet);
+  };
+  if (typeof whale !== "undefined") {
+    for (const r of whale.trades.values()) {
+      if (r.address === addr && r.network === (tok.network || "solana")) add(r.wallet, r.side);
+    }
+  }
+  if (typeof tracked !== "undefined") {
+    for (const r of tracked.hits.values()) {
+      if (r.mint === addr || r.address === addr) add(r.wallet, r.side);
+    }
+  }
+  return wallets.size;
+}
+function earlyGate01(tok, metrics) {
+  if (!metrics) return { ok: null, reason: "RugCheck pending", lpPct: null };
+  if (metrics.mintRevoked === false) return { ok: false, reason: "mint authority still active", lpPct: metrics.lpPct };
+  if (metrics.freezeRevoked === false) return { ok: false, reason: "freeze authority still active", lpPct: metrics.lpPct };
+  if (metrics.mintRevoked == null || metrics.freezeRevoked == null) return { ok: null, reason: "mint/freeze unknown", lpPct: metrics.lpPct };
+  const pumpOk = !!(metrics.pumpLaunch || metrics.hasPumpMarket || isPumpToken(tok));
+  const lpPct = metrics.lpPct;
+  if (lpPct != null && lpPct >= 60) return { ok: true, reason: null, lpPct, pumpOk };
+  if (pumpOk) return { ok: true, reason: null, lpPct, pumpOk: true };
+  if (lpPct == null) return { ok: false, reason: "LP lock unknown (need 60%)", lpPct };
+  return { ok: false, reason: "LP locked " + trimNum(lpPct) + "% (need 60%)", lpPct };
+}
+function earlyGate02(tok, metrics) {
+  if (!metrics) return { ok: null, reason: "RugCheck pending", approx: false };
+  if (metrics.bundle) return { ok: false, reason: "bundle / insider-network flag", approx: false };
+  const sniper = metrics.sniperPct;
+  const approx = !!metrics.sniperApprox;
+  const label = approx ? "insiders ~" : "snipers ";
+  if (sniper != null && sniper >= 20) return { ok: false, reason: label + trimNum(sniper) + "% (need under 20%)", approx };
+  if (metrics.top10Pct != null && metrics.top10Pct >= 30) return { ok: false, reason: "top 10 " + trimNum(metrics.top10Pct) + "% (need under 30%)", approx };
+  if (metrics.top1Pct != null && metrics.top1Pct >= 10) return { ok: false, reason: "largest holder " + trimNum(metrics.top1Pct) + "% (need under 10%)", approx };
+  if (metrics.top10Pct == null && metrics.top1Pct == null) return { ok: null, reason: "holder split unknown", approx };
+  return { ok: true, reason: null, approx };
+}
+function earlyScore(row) {
+  let s = 0;
+  if (row.gate01?.ok) s += 20;
+  if (row.gate02?.ok) s += 20;
+  if (row.sig04?.ok) s += 25;
+  if (row.smartCount >= 3) s += 15;
+  else if (row.smartCount >= 1) s += 8;
+  if (row.rank5m && row.rank5m <= 10) s += 12 - row.rank5m;
+  if (row.vel5m != null && row.vel5m >= EARLY_MIN_VEL) s += 10;
+  if (row.alertable) s += 30;
+  return s;
+}
+function evaluateEarly(tok) {
+  const cheap = earlyCheapPass(tok);
+  const sig04 = earlySig04(tok, cheap);
+  const vel5m = earlyVel(tok);
+  const rank5m = tok.trendRank && tok.trendRank["5m"];
+  const smartCount = earlySmartCount(tok);
+  const risk = riskCache[riskKey(tok)];
+  const metrics = risk && !risk.loading ? risk.data?.metrics : null;
+  const pendingRug = cheap.ok && (!risk || risk.loading || !metrics);
+  const gate01 = earlyGate01(tok, metrics);
+  const gate02 = earlyGate02(tok, metrics);
+  const extras = [];
+  if (smartCount >= 1) extras.push("smart");
+  if (rank5m && rank5m <= 10) extras.push("rank");
+  if (vel5m != null && vel5m >= EARLY_MIN_VEL) extras.push("vel");
+  const gatesOk = gate01.ok === true && gate02.ok === true;
+  const alertable = gatesOk && sig04.ok && extras.length >= 1;
+  const filteredReasons = [];
+  if (gate01.ok === false) filteredReasons.push("01 " + gate01.reason);
+  if (gate02.ok === false) filteredReasons.push("02 " + gate02.reason);
+  if (!sig04.ok) filteredReasons.push(...sig04.reasons);
+  if (sig04.ok && extras.length === 0) filteredReasons.push("no extra signal (smart wallet, 5m top 10, or +50% 5m)");
+  return {
+    tok, cheap, sig04, vel5m, rank5m, smartCount, extras,
+    gate01, gate02, pendingRug, gatesOk, alertable,
+    filteredReasons, score: 0,
+    mc: cheap.mc, liq: cheap.liq, vol5: cheap.vol5, age: cheap.age,
+  };
+}
+function maybeQueueRug(tok, cheap) {
+  if (!cheap.ok || !tok.address) return;
+  const key = riskKey(tok);
+  const c = riskCache[key];
+  if (c && (c.loading || Date.now() - c.at < RISK_TTL)) return;
+  if (early.rugQueue.some((t) => riskKey(t) === key)) return;
+  early.rugQueue.push(tok);
+  flushEarlyRug();
+}
+async function flushEarlyRug() {
+  if (early.rugBusy) return;
+  const tok = early.rugQueue.shift();
+  if (!tok) return;
+  early.rugBusy = true;
+  try { await loadRisk(tok); }
+  finally { early.rugBusy = false; }
+  rebuildEarly({ skipFetch: true });
+  if (early.rugQueue.length) setTimeout(flushEarlyRug, 400);
+}
+function rebuildEarly(opts) {
+  const raw = earlyCandidatePool();
+  if (!opts || !opts.skipFetch) requestCaps(raw);
+  const rows = raw.map((t) => {
+    const row = evaluateEarly(t);
+    row.score = earlyScore(row);
+    maybeQueueRug(t, row.cheap);
+    return row;
+  });
+  rows.sort((a, b) => (b.alertable - a.alertable) || (b.score - a.score) || ((b.vol5 || 0) - (a.vol5 || 0)));
+  early.rows = rows;
+  early.at = new Date();
+  maybeAlertEarly(rows);
+  if (onEarlyView()) {
+    const body = document.getElementById("early-body");
+    if (body) {
+      const st = body.scrollTop;
+      clear(body);
+      body.append(earlyBody());
+      body.scrollTop = st;
+      const up = document.getElementById("early-updated");
+      if (up) up.textContent = stamp("LIVE", early.at, early.err);
+    } else renderWorkspace();
+  }
+}
+function maybeAlertEarly(rows) {
+  if (inQuietHours()) return;
+  for (const row of rows) {
+    if (!row.alertable) continue;
+    const id = (row.tok.network || "solana") + ":" + row.tok.address;
+    const last = early.fired[id] || 0;
+    if (Date.now() - last < EARLY_ALERT_GAP_MS) continue;
+    early.fired[id] = Date.now();
+    saveEarlyFired();
+    const bits = [row.tok.symbol || row.tok.name, formatCap(row.tok), formatAge(row.tok.createdAt)];
+    if (row.rank5m) bits.push("5m #" + row.rank5m);
+    if (row.smartCount) bits.push("smart ×" + row.smartCount);
+    if (row.vel5m != null) bits.push(formatPct(row.vel5m) + " 5m");
+    notifyAlert("early", "Early Runner", bits.filter(Boolean).join(" · "));
+    break; // one per throttle window; notifyAlert also throttles by kind
+  }
+}
+function earlyGateChip(num, gate, label) {
+  const cls = gate.ok === true ? "gate-ok" : gate.ok === false ? "gate-bad" : "gate-wait";
+  const mark = gate.ok === true ? "✓" : gate.ok === false ? "✗" : "…";
+  const title = (gate.reason || (gate.ok ? "passed" : "pending")) + (gate.lpPct != null ? " · LP " + trimNum(gate.lpPct) + "%" : "") + (gate.approx ? " (approx)" : "");
+  return h("span", { class: "chip " + cls, title, text: num + " " + mark + (label ? " " + label : "") });
+}
+function earlyBody() {
+  const box = h("div");
+  const live = early.rows.filter((r) => r.alertable || (r.gatesOk && r.sig04.ok) || (r.pendingRug && r.cheap.ok));
+  const flagged = early.rows.filter((r) => r.alertable);
+  const pending = early.rows.filter((r) => r.pendingRug && r.cheap.ok && !r.alertable);
+  const passed = early.rows.filter((r) => !r.alertable && r.gatesOk && r.sig04.ok && r.extras.length === 0);
+  const shown = [];
+  const seen = new Set();
+  for (const r of [...flagged, ...pending, ...passed, ...early.rows]) {
+    const id = r.tok.address;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    shown.push(r);
+    if (shown.length >= 40) break;
+  }
+  if (!shown.length) {
+    box.append(h("div", { class: "empty", text: trendingList("5m").length || state.newPools.length ? "No young pools currently pass the volume prefilter. Waiting for 5m trending, 1h trending, or new pools." : "Loading 5m trending…" }));
+    return box;
+  }
+  const passRows = shown.filter((r) => r.alertable || (r.gatesOk && r.cheap.ok));
+  const filtRows = shown.filter((r) => !passRows.includes(r));
+  if (isMobile()) {
+    for (const r of passRows) box.append(earlyCard(r));
+    if (filtRows.length) {
+      box.append(h("div", { class: "panel-note", text: "Filtered (" + filtRows.length + ")" }));
+      for (const r of filtRows.slice(0, 15)) box.append(earlyCard(r));
+    }
+    return box;
+  }
+  const table = h("table", { class: "data early-table" });
+  table.append(h("thead", {}, h("tr", {},
+    h("th", { text: "Token" }), h("th", { text: "Age" }), h("th", { text: "Gates" }),
+    h("th", { text: "Signals" }), h("th", { class: "num", text: "5m vol" }), h("th", { text: "Links" })
+  )));
+  const tb = h("tbody");
+  const addRows = (list, filtered) => {
+    for (const r of list) {
+      const tok = r.tok;
+      const tr = h("tr", { class: r.alertable ? "early-hit" : (filtered ? "early-filtered" : ""), style: { cursor: "pointer" }, onclick: () => { onPickCoin(tok); state.nav = "terminal"; if (isMobile()) state.mobileTab = "charts"; renderAll(); } });
+      const lpLabel = r.gate01.lpPct != null ? trimNum(r.gate01.lpPct) + "%" : "";
+      tr.append(
+        h("td", {}, h("strong", { text: tok.symbol || tok.name || "—" }), " ", capInline(tok), h("div", { class: "sub", text: tok.name && tok.name !== tok.symbol ? tok.name : shortCa(tok.address) })),
+        h("td", { class: "num", text: formatAge(tok.createdAt) }),
+        h("td", {}, earlyGateChip("01", r.gate01, lpLabel), " ", earlyGateChip("02", r.gate02, r.gate02.approx && r.gate02.ok ? "≈" : "")),
+        h("td", {}, earlySignalChips(r)),
+        h("td", { class: "num", text: formatUsd(r.vol5, "size") }),
+        h("td", {}, earlyLinks(tok))
+      );
+      if (filtered && r.filteredReasons.length) {
+        tr.append(); // keep columns; reason in title
+        tr.title = r.filteredReasons.join(" · ");
+      }
+      tb.append(tr);
+    }
+  };
+  addRows(passRows, false);
+  if (filtRows.length) {
+    tb.append(h("tr", {}, h("td", { colSpan: "6", class: "sub", style: { paddingTop: "10px" }, text: "Filtered · " + filtRows.length + " (hover a row for the reason)" })));
+    addRows(filtRows.slice(0, 20), true);
+  }
+  table.append(tb);
+  box.append(table);
+  return box;
+}
+function earlySignalChips(r) {
+  const frag = h("span", { style: { display: "inline-flex", gap: "6px", flexWrap: "wrap" } });
+  if (r.sig04.ok) frag.append(h("span", { class: "chip gate-ok", text: "04 vol" }));
+  else frag.append(h("span", { class: "chip", text: "04 —" }));
+  if (r.smartCount) frag.append(h("span", { class: "chip " + (r.smartCount >= 3 ? "gate-ok" : "tracked"), text: "smart ×" + r.smartCount + (r.smartCount >= 3 ? " strong" : "") }));
+  if (r.rank5m && r.rank5m <= 10) frag.append(h("span", { class: "chip gate-ok", text: "5m #" + r.rank5m }));
+  if (r.vel5m != null && r.vel5m >= EARLY_MIN_VEL) frag.append(h("span", { class: "chip gate-ok", text: formatPct(r.vel5m) + " 5m" }));
+  else if (r.vel5m != null) frag.append(h("span", { class: "chip", text: formatPct(r.vel5m) + " 5m" }));
+  if (!r.alertable && r.filteredReasons[0]) frag.append(h("span", { class: "sub", text: r.filteredReasons[0] }));
+  return frag;
+}
+function earlyLinks(tok) {
+  const f = h("span", { style: { display: "inline-flex", gap: "8px", flexWrap: "wrap" } });
+  f.append(h("a", { href: dsUrl(tok.network, tok.address), target: "_blank", rel: "noreferrer", onclick: (e) => e.stopPropagation(), text: "DexScreener" }));
+  const g = gmgnUrl(tok.network || "solana", tok.address);
+  if (g) f.append(h("a", { href: g, target: "_blank", rel: "noreferrer", onclick: (e) => e.stopPropagation(), text: "GMGN" }));
+  return f;
+}
+function earlyCard(r) {
+  const tok = r.tok;
+  return h("div", { class: "token-card" + (r.alertable ? " early-hit" : ""), style: { marginBottom: "8px" }, onclick: () => { onPickCoin(tok); state.nav = "terminal"; state.mobileTab = "charts"; renderAll(); } },
+    h("div", { class: "top" },
+      h("div", {},
+        h("div", { class: "name-row" }, h("span", { class: "sym", text: tok.symbol || "—" }), capInline(tok)),
+        h("div", { class: "sub" }, formatAge(tok.createdAt), " · ", tok.name || shortCa(tok.address))
+      ),
+      h("div", { class: "right" }, h("div", { class: "mono", text: formatUsd(r.vol5, "size") }))
+    ),
+    h("div", { class: "stat-row" }, earlyGateChip("01", r.gate01, r.gate01.lpPct != null ? trimNum(r.gate01.lpPct) + "%" : ""), earlyGateChip("02", r.gate02, r.gate02.approx && r.gate02.ok ? "≈" : ""), earlySignalChips(r)),
+    r.filteredReasons.length && !r.alertable ? h("div", { class: "sub", text: r.filteredReasons.join(" · ") }) : null,
+    h("div", { class: "actions", onclick: (e) => e.stopPropagation() }, earlyLinks(tok))
+  );
+}
+function renderEarly() {
+  const wrap = h("div", { class: "stack", style: { maxWidth: "1200px" } });
+  wrap.append(h("h1", { class: "page-head", text: "Early Runner" }));
+  wrap.append(h("p", { class: "page-lead", text: "Young Solana pools from 5-minute and 1-hour GeckoTerminal trending, plus new pools. Safety gates 01 (mint/freeze revoked, LP locked ≥ 60% or a pump.fun graduate) and 02 (no bundles, snipers/insiders under 20%, top 10 under 30%, largest holder under 10%) must both pass. Alerts fire when 04 (real 5m volume) plus at least one extra signal (a smart-wallet buy, 5m top-10 rank, or +50% 5m) also line up. Quiet from midnight to 8 AM ET. Each token alerts at most once per 2 hours." }));
+  wrap.append(renderNotifyPanel());
+  const panel = h("div", { class: "panel" });
+  panel.append(
+    h("div", { class: "panel-head" },
+      h("h2", { text: "Candidates" }),
+      h("span", { class: "pill live" }, h("span", { class: "pulse" }), "LIVE"),
+      h("span", { class: "panel-updated", id: "early-updated", text: stamp("LIVE", early.at, early.err) })
+    ),
+    h("div", { class: "panel-note", text: "RugCheck is requested only after the volume / market-cap prefilter, and cached for 5 minutes. Sniper % is used when RugCheck exposes it; otherwise insider % in the top holders is shown as approximate." }),
+    h("div", { class: "panel-body", id: "early-body" }, earlyBody())
+  );
+  wrap.append(panel);
+  if (early.rows.length) requestCaps(early.rows.map((r) => r.tok));
+  return wrap;
+}
+
 function startPollers() {
   for (const p of pollers) clearInterval(p);
   pollers = [];
@@ -3858,8 +4408,8 @@ function startPollers() {
     }, ms));
   };
   every(loadMajors, INTERVAL.majors);
-  every(loadTrending, INTERVAL.trending);
-  every(() => { if (state.listTab === "new") loadNewPools(); }, INTERVAL.newPools);
+  every(loadTrendingCycle, INTERVAL.trending);
+  every(() => { if (state.listTab === "new" || onEarlyView()) loadNewPools(); }, INTERVAL.newPools);
   every(() => { if (state.listTab === "boosted") loadBoosts(); }, INTERVAL.boosts);
   every(loadSmartMoney, INTERVAL.smartMoney);
   every(loadHlSmart, INTERVAL.smartMoney);
@@ -3872,7 +4422,7 @@ function init() {
   applyHash();
   renderAll();
   Promise.all([
-    loadMajors(), loadSmartMoney(), loadHlSmart(), loadTrending(), loadWatchlist(),
+    loadMajors(), loadSmartMoney(), loadHlSmart(), loadTrendingCycle(), loadWatchlist(),
   ]).then(() => {
     if (state.selected) {
       if (tokenAbort) tokenAbort.abort();
@@ -3889,7 +4439,7 @@ function init() {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       loadMajors();
-      loadTrending();
+      loadTrendingCycle();
       if (state.selected) {
         loadCandles(tokenAbort?.signal);
         loadTrades(tokenAbort?.signal);
