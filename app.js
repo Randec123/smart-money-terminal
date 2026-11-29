@@ -306,12 +306,176 @@ function formatUsd(n, kind) {
   }
   return sign + "$" + v.toPrecision(4).replace(/e-/, "e−");
 }
-function formatCap(coin) {
-  const mc = num(coin.mc);
-  if (mc != null && mc > 0) return formatUsd(mc, "size") + " MC";
-  const fdv = num(coin.fdv);
-  if (fdv != null && fdv > 0) return formatUsd(fdv, "size") + " FDV";
-  return "—";
+const CAP_TTL_MS = 60_000;
+const CAP_BATCH = 30;
+const capCache = new Map();
+const capPending = new Set();
+let capFlushTimer = null;
+let capFlushBusy = false;
+
+function capDsChain(net) {
+  const map = { eth: "ethereum", polygon_pos: "polygon", avax: "avalanche" };
+  return map[net] || net || "solana";
+}
+function capCacheKey(net, addr) { return capDsChain(net) + ":" + addr; }
+function shortAsOf(s) {
+  if (!s) return "snapshot";
+  const m = String(s).match(/^(.+? ET)/);
+  return m ? m[1] : String(s);
+}
+function rememberCap(net, addr, mc, fdv) {
+  if (!addr) return;
+  capCache.set(capCacheKey(net, addr), { mc: num(mc), fdv: num(fdv), at: Date.now(), checked: true });
+}
+function capFromCache(net, addr) {
+  if (!addr) return null;
+  const hit = capCache.get(capCacheKey(net, addr));
+  if (!hit || Date.now() - hit.at > CAP_TTL_MS) return null;
+  if (hit.mc != null && hit.mc > 0) return { value: hit.mc, kind: "MC" };
+  if (hit.fdv != null && hit.fdv > 0) return { value: hit.fdv, kind: "FDV" };
+  return { value: null, kind: null, checked: true };
+}
+function findLiveToken(net, addr) {
+  if (!addr) return null;
+  const wantNet = capDsChain(net);
+  const lists = [state.trending, state.newPools];
+  if (typeof whale !== "undefined") lists.push(whale.globalPools);
+  if (typeof fib !== "undefined") lists.push(fib.candidates);
+  if (state.selected) lists.push([state.selected]);
+  if (state.watchData) lists.push(Object.values(state.watchData));
+  for (const list of lists) {
+    for (const t of list || []) {
+      if (t && t.address === addr && capDsChain(t.network || t.chain) === wantNet) return t;
+    }
+  }
+  return null;
+}
+function capParts(obj) {
+  if (!obj) return { value: null, kind: null, own: false };
+  const ownMc = num(obj.mc);
+  if (ownMc != null && ownMc > 0) return { value: ownMc, kind: "MC", own: true };
+  const ownFdv = num(obj.fdv);
+  if (ownFdv != null && ownFdv > 0) return { value: ownFdv, kind: "FDV", own: true };
+  const net = obj.network || obj.chain || "solana";
+  const addr = obj.address || obj.mint;
+  const live = findLiveToken(net, addr);
+  if (live && live !== obj) {
+    const fromLive = capParts(live);
+    if (fromLive.value != null) return fromLive;
+  }
+  const info = addr && typeof tracked !== "undefined" && tracked.mintInfo ? tracked.mintInfo[addr] : null;
+  if (info) {
+    if (num(info.mc) > 0) return { value: num(info.mc), kind: "MC", own: false };
+    if (num(info.fdv) > 0) return { value: num(info.fdv), kind: "FDV", own: false };
+  }
+  const cached = capFromCache(net, addr);
+  if (cached && cached.value != null) return { value: cached.value, kind: cached.kind, own: false };
+  return { value: null, kind: null, own: false, checked: !!(cached && cached.checked) };
+}
+function formatCap(obj, opts) {
+  const cap = capParts(obj);
+  if (cap.value == null) return "—";
+  let s = formatUsd(cap.value, "size") + " " + cap.kind;
+  const isSnap = (opts?.snapshot || obj?.source === "snapshot") && cap.own;
+  if (isSnap) s += " as of " + shortAsOf(opts?.asOf || state.smart?.asOfET);
+  return s;
+}
+function capSuffix(obj, opts) {
+  const s = formatCap(obj, opts);
+  return s && s !== "—" ? " · " + s : "";
+}
+function capInline(obj, opts) {
+  const cap = capParts(obj);
+  const main = cap.value == null ? "—" : formatUsd(cap.value, "size") + " " + cap.kind;
+  const kids = ["· ", h("span", { class: "cap-val", text: main })];
+  const isSnap = (opts?.snapshot || obj?.source === "snapshot") && cap.own;
+  if (isSnap) kids.push(" ", h("span", { class: "cap-asof", text: "as of " + shortAsOf(opts?.asOf || state.smart?.asOfET) }));
+  return h("span", { class: "cap-inline mono" }, ...kids);
+}
+function requestCaps(items) {
+  if (!items || !items.length) return;
+  let added = false;
+  for (const it of items) {
+    if (!it) continue;
+    const addr = it.address || it.mint;
+    if (!addr) continue;
+    if ((num(it.mc) > 0) || (num(it.fdv) > 0)) continue;
+    const net = it.network || it.chain || "solana";
+    const live = findLiveToken(net, addr);
+    if (live && ((num(live.mc) > 0) || (num(live.fdv) > 0))) continue;
+    const cached = capFromCache(net, addr);
+    if (cached) continue;
+    const k = capCacheKey(net, addr);
+    if (!capPending.has(k)) { capPending.add(k); added = true; }
+  }
+  if (added) scheduleCapFlush();
+}
+function scheduleCapFlush() {
+  if (capFlushTimer || capFlushBusy) return;
+  capFlushTimer = setTimeout(flushCapQueue, 80);
+}
+function refreshVisibleCaps() {
+  if (document.hidden) return;
+  if (softRefreshLiveLists()) { /* list + chart stats */ }
+  if (typeof onWhaleView === "function" && onWhaleView()) refreshWhaleBody();
+  if (typeof onTrackedView === "function" && onTrackedView()) refreshTrackedBody();
+  const views = ["watchlist", "fib", "alerts", "accumulation", "flow", "kol"];
+  if (views.includes(state.nav) || (isMobile() && ["watchlist", "fib", "alerts", "accumulation"].includes(state.mobileTab))) {
+    renderWorkspace();
+  }
+}
+async function flushCapQueue() {
+  capFlushTimer = null;
+  if (!capPending.size || capFlushBusy) return;
+  capFlushBusy = true;
+  const grouped = {};
+  for (const k of capPending) {
+    const i = k.indexOf(":");
+    const chain = k.slice(0, i);
+    const addr = k.slice(i + 1);
+    (grouped[chain] || (grouped[chain] = [])).push(addr);
+  }
+  let filled = false;
+  try {
+    for (const [chain, addrs] of Object.entries(grouped)) {
+      const unique = [...new Set(addrs)];
+      for (let i = 0; i < unique.length; i += CAP_BATCH) {
+        const batch = unique.slice(i, i + CAP_BATCH);
+        for (const a of batch) capPending.delete(chain + ":" + a);
+        try {
+          const pairs = await fetchJson(DS + "/tokens/v1/" + chain + "/" + batch.join(","));
+          const best = {};
+          for (const p of Array.isArray(pairs) ? pairs : []) {
+            const a = p.baseToken?.address;
+            if (!a) continue;
+            const cur = best[a];
+            if (!cur || (num(p.liquidity?.usd) || 0) > (num(cur.liquidity?.usd) || 0)) best[a] = p;
+          }
+          const now = Date.now();
+          for (const a of batch) {
+            const p = best[a];
+            capCache.set(chain + ":" + a, { mc: num(p?.marketCap), fdv: num(p?.fdv), at: now, checked: true });
+            if (p) filled = true;
+            if (tracked.mintInfo && tracked.mintInfo[a]) {
+              tracked.mintInfo[a].mc = num(p?.marketCap);
+              tracked.mintInfo[a].fdv = num(p?.fdv);
+              if (!tracked.mintInfo[a].symbol && p?.baseToken?.symbol) tracked.mintInfo[a].symbol = p.baseToken.symbol;
+            }
+          }
+        } catch {
+          const now = Date.now();
+          for (const a of batch) {
+            const k = chain + ":" + a;
+            if (!capCache.has(k)) capCache.set(k, { mc: null, fdv: null, at: now, checked: true });
+          }
+        }
+      }
+    }
+  } finally {
+    capFlushBusy = false;
+  }
+  if (capPending.size) scheduleCapFlush();
+  if (filled) refreshVisibleCaps();
 }
 function formatPct(n) {
   if (n == null || !Number.isFinite(n)) return "—";
@@ -460,7 +624,7 @@ function poolToToken(pool, included) {
   const vol = a.volume_usd || {};
   const name = base?.attributes?.name || String(a.name || "").split(" / ")[0] || "";
   const symbol = (base?.attributes?.symbol || String(a.name || "").split(" / ")[0] || "").toUpperCase();
-  return {
+  const tok = {
     id: network + ":" + (address || a.address),
     network, chainLabel: chainLabel(network), pool: a.address,
     dex: pool.relationships?.dex?.data?.id || "",
@@ -475,6 +639,8 @@ function poolToToken(pool, included) {
     image: base?.attributes?.image_url || null,
     source: "live",
   };
+  rememberCap(network, address, tok.mc, tok.fdv);
+  return tok;
 }
 function dsPairToToken(p) {
   if (!p) return null;
@@ -487,7 +653,7 @@ function dsPairToToken(p) {
   }
   const chg = p.priceChange || {};
   const vol = p.volume || {};
-  return {
+  const tok = {
     id: network + ":" + address, network, chainLabel: chainLabel(network),
     pool: p.pairAddress, dex: p.dexId || "",
     createdAt: p.pairCreatedAt ? new Date(p.pairCreatedAt).toISOString() : null,
@@ -498,6 +664,8 @@ function dsPairToToken(p) {
     tx: mappedTx, vol: { m5: num(vol.m5), h1: num(vol.h1), h6: num(vol.h6), h24: num(vol.h24) },
     image: p.info?.imageUrl || null, source: "live",
   };
+  rememberCap(network, address, tok.mc, tok.fdv);
+  return tok;
 }
 function pickBestPair(pairs) {
   if (!pairs || !pairs.length) return null;
@@ -1212,6 +1380,7 @@ function tokenListBody() {
     : state.listTab === "boosted" ? state.boostsErr
     : state.smartErr;
   if (!list.length) box.append(h("div", { class: "empty", text: err || "Loading…" }));
+  requestCaps(list);
   for (const c of list) box.append(isMobile() && state.mobileTab === "trending" ? tokenCard(c) : coinRow(c, { tab: state.listTab }));
   return box;
 }
@@ -1251,7 +1420,7 @@ function coinRow(coin, { tab }) {
   });
   const name = h("div", { class: "name-row" },
     h("span", { class: "sym accent", text: coin.symbol || "—" }),
-    h("span", { class: "cap-inline mono", text: "· " + formatCap(coin) }),
+    capInline(coin),
     h("span", { class: "chip", text: coin.chainLabel || "" })
   );
   if (isDuplicateTicker(coin) || tab === "smart") name.append(h("span", { class: "chip", text: shortCa(coin.address) }));
@@ -1279,8 +1448,8 @@ function tokenCard(coin) {
         risks[0] ? h("span", { class: "chip risk", text: risks[0] }) : null
       ),
       h("div", { class: "sub" },
-        (coin.name || coin.symbol || "—") + " · ",
-        h("span", { class: "cap-inline mono", text: formatCap(coin) })
+        (coin.name || coin.symbol || "—") + " ",
+        capInline(coin)
       )
     ),
     h("div", { class: "right" },
@@ -1307,7 +1476,7 @@ function tokenCard(coin) {
       const w = coin.tx?.h1 || {};
       body.append(
         h("div", { class: "stat-row" },
-          statChip("MC", formatUsd(coin.mc ?? coin.fdv, "size")),
+          statChip(capParts(coin).kind || "MC", capParts(coin).value == null ? "—" : formatUsd(capParts(coin).value, "size")),
           statChip("Liq", formatUsd(coin.liquidity, "size")),
           statChip("1h vol", formatUsd(coin.vol?.h1, "size")),
           statChip("1h buy/sell", formatRatio(w.buys, w.sells)),
@@ -1359,6 +1528,7 @@ function renderChartPanel() {
     h("div", { class: "chart-title" },
       h("a", { class: "sym", href: gmgnUrl(tok.network, tok.address) || dsUrl(tok.network, tok.address), target: "_blank", rel: "noreferrer", text: tok.symbol }),
       h("span", { class: "nm", text: tok.name }),
+      capInline(tok),
       h("span", { class: "chip", text: tok.chainLabel }),
       h("span", { class: "chip", text: shortCa(tok.address) })
     )
@@ -1392,11 +1562,12 @@ function renderChartPanel() {
 }
 function chartStats(tok) {
   const frag = document.createDocumentFragment();
+  const cap = capParts(tok);
   const items = [
     ["Price", formatUsd(tok.price), pctClass(tok.chg?.h1)],
     ["1h", formatPct(tok.chg?.h1), pctClass(tok.chg?.h1)],
     ["24h", formatPct(tok.chg?.h24), pctClass(tok.chg?.h24)],
-    ["MC", formatUsd(tok.mc ?? tok.fdv, "size"), ""],
+    [cap.kind || "MC", cap.value == null ? "—" : formatUsd(cap.value, "size"), ""],
     ["Liq", formatUsd(tok.liquidity, "size"), ""],
     ["1h vol", formatUsd(tok.vol?.h1, "size"), ""],
   ];
@@ -1511,8 +1682,12 @@ function renderAlerts() {
     for (const f of flows) {
       const matches = coinsForFlowToken(f.token);
       const tokenCell = h("td");
-      if (matches.length === 1) tokenCell.append(h("a", { href: gmgnUrl(matches[0].network, matches[0].address), target: "_blank", rel: "noreferrer", text: f.token }));
-      else tokenCell.textContent = f.token + (matches.length > 1 ? " (2 CAs)" : "");
+      if (matches.length === 1) {
+        tokenCell.append(h("a", { href: gmgnUrl(matches[0].network, matches[0].address), target: "_blank", rel: "noreferrer", text: f.token }), " ", capInline(matches[0], { snapshot: true }));
+      } else {
+        tokenCell.append(f.token + (matches.length > 1 ? " (2 CAs)" : ""));
+        if (matches[0]) tokenCell.append(" ", capInline(matches[0], { snapshot: true }));
+      }
       tb.append(h("tr", {},
         h("td", { class: "mono", text: f.wallet }),
         h("td", { text: f.action }),
@@ -1544,7 +1719,7 @@ function renderAlerts() {
     for (const m of movers) {
       const tr = h("tr", { style: { cursor: "pointer" }, onclick: () => { state.nav = "terminal"; if (isMobile()) state.mobileTab = "charts"; selectToken(m.coin); renderNav(); } });
       tr.append(
-        h("td", {}, h("strong", { text: m.coin.symbol }), " ", h("span", { class: "sub", text: m.coin.name })),
+        h("td", {}, h("strong", { text: m.coin.symbol }), " ", capInline(m.coin), " ", h("span", { class: "sub", text: m.coin.name })),
         h("td", { class: "num", text: formatUsd(m.coin.price) }),
         h("td", { class: "num " + pctClass(m.coin.chg?.h1), text: formatPct(m.coin.chg?.h1) }),
         h("td", { text: m.why })
@@ -1590,7 +1765,8 @@ function renderAccumulation() {
   if (!early.length) wrap.append(h("div", { class: "empty", text: "No First Buy or Buy More prints in the snapshot." }));
   for (const row of early) {
     const card = h("div", { class: "acc-card" });
-    card.append(h("div", { style: { fontWeight: "600", marginBottom: "4px" }, text: row.token }));
+    const capCoin = row.coins[0];
+    card.append(h("div", { style: { fontWeight: "600", marginBottom: "4px" } }, row.token, capCoin ? [" ", capInline(capCoin, { snapshot: true })] : null));
     card.append(h("div", { class: "sub", text: row.summary }));
     card.append(h("div", { class: "sub", text: "Smart-wallet count: — · KOL count: —" }));
     if (row.coins.length) {
@@ -1629,7 +1805,7 @@ function renderAccumulation() {
       const w = c.tx.h1;
       const tr = h("tr", { style: { cursor: "pointer" }, onclick: () => { state.nav = "terminal"; if (isMobile()) state.mobileTab = "charts"; selectToken(c); renderNav(); } });
       tr.append(
-        h("td", {}, h("strong", { text: c.symbol }), " ", h("span", { class: "sub", text: c.name })),
+        h("td", {}, h("strong", { text: c.symbol }), " ", capInline(c), " ", h("span", { class: "sub", text: c.name })),
         h("td", { class: "num", text: formatRatio(w.buys, w.sells) }),
         h("td", { class: "num", text: formatUsd(c.vol?.h1, "size") }),
         h("td", { class: "num " + pctClass(c.chg?.h1), text: formatPct(c.chg?.h1) })
@@ -1669,7 +1845,7 @@ function renderFlow() {
     const h1w = c.tx?.h1 || {};
     const tr = h("tr", { style: { cursor: "pointer" }, onclick: () => { state.nav = "terminal"; selectToken(c); renderNav(); } });
     tr.append(
-      h("td", {}, h("strong", { text: c.symbol }), " ", h("span", { class: "chip", text: c.dex || "" })),
+      h("td", {}, h("strong", { text: c.symbol }), " ", capInline(c), " ", h("span", { class: "chip", text: c.dex || "" })),
       h("td", { class: "num", text: (m5.buys ?? "—") + " / " + (m5.sells ?? "—") }),
       h("td", { class: "num", text: (h1w.buys ?? "—") + " / " + (h1w.sells ?? "—") }),
       h("td", { class: "num", text: formatRatio(h1w.buys, h1w.sells) }),
@@ -1710,6 +1886,7 @@ function renderWatchlist() {
     wrap.append(h("div", { class: "empty", text: "No watched tokens yet. Paste a CA above, or use “Add to watchlist” on a chart." }));
     return wrap;
   }
+  requestCaps(state.watchlist.map((w) => state.watchData[w.chain + ":" + w.address] || { chain: w.chain, address: w.address }));
   for (const w of state.watchlist) {
     const tok = state.watchData[w.chain + ":" + w.address];
     const card = h("div", { class: "token-card" });
@@ -1717,13 +1894,12 @@ function renderWatchlist() {
     const chg = tok?.chg?.h1 ?? tok?.chg?.h24;
     card.append(h("div", { class: "top" },
       h("div", {},
-        h("div", { class: "name-row" }, h("span", { class: "sym", text: sym }), h("span", { class: "chip", text: chainLabel(w.chain) })),
+        h("div", { class: "name-row" }, h("span", { class: "sym", text: sym }), capInline(tok || { chain: w.chain, address: w.address }), h("span", { class: "chip", text: chainLabel(w.chain) })),
         h("div", { class: "ca", text: w.address })
       ),
       h("div", { class: "right" },
         h("div", { class: "mono", text: formatUsd(tok?.price) }),
-        h("div", { class: "mono " + pctClass(chg), text: formatPct(chg) }),
-        h("div", { class: "sub", text: "MC " + formatUsd(tok?.mc, "size") })
+        h("div", { class: "mono " + pctClass(chg), text: formatPct(chg) })
       )
     ));
     const acts = h("div", { class: "actions" });
@@ -1756,7 +1932,7 @@ function renderKol() {
   const tb = h("tbody");
   for (const c of snapshotCoins()) {
     tb.append(h("tr", {},
-      h("td", {}, h("strong", { text: c.symbol }), " ", h("span", { class: "ca", text: shortCa(c.address) })),
+      h("td", {}, h("strong", { text: c.symbol }), " ", capInline(c, { snapshot: true }), " ", h("span", { class: "ca", text: shortCa(c.address) })),
       h("td", { class: "num", text: countOrDash(c.kolCount) }),
       h("td", { class: "num", text: countOrDash(c.smartWalletCount) }),
       h("td", { class: "num " + pctClass(c.chg?.h1), text: formatPct(c.chg?.h1) })
@@ -2329,6 +2505,7 @@ function fibTableRow(r) {
   return h("tr", {},
     h("td", {},
       h("a", { href: "#", text: tok.symbol, onclick: (e) => { e.preventDefault(); openFibToken(tok); } }),
+      " ", capInline({ ...tok, mc: r.currentMc ?? tok.mc }),
       h("div", { class: "sub" },
         h("span", { class: "chip", text: tok.chainLabel }),
         isPumpToken(tok) ? h("span", { class: "chip", text: "pump.fun" }) : null,
@@ -2365,13 +2542,14 @@ function fibCard(r) {
       h("div", {},
         h("div", { class: "name-row" },
           h("span", { class: "sym", text: tok.symbol }),
+          capInline({ ...tok, mc: r.currentMc ?? tok.mc }),
           h("span", { class: "chip", text: tok.chainLabel }),
           isPumpToken(tok) ? h("span", { class: "chip", text: "pump.fun" }) : null,
           fibStatusChip(r)
         ),
         h("div", { class: "sub" },
           h("button", { class: "btn sm", type: "button", onclick: () => copyText(tok.address) }, shortCa(tok.address)),
-          " · MC " + formatUsd(r.currentMc, "size") + " · ATH " + formatUsd(r.athMc, "size") + " → low " + formatUsd(r.lowMc, "size") + " (" + trimNum(r.multiple) + "×)"
+          " · ATH " + formatUsd(r.athMc, "size") + " → low " + formatUsd(r.lowMc, "size") + " (" + trimNum(r.multiple) + "×)"
         )
       ),
       h("div", { class: "right" },
@@ -2460,10 +2638,11 @@ function renderCustom() {
   const table = h("table", { class: "data" });
   table.append(h("thead", {}, h("tr", {}, h("th", { text: "Token" }), h("th", { text: "Condition" }), h("th", { class: "num", text: "Level" }), h("th", { text: "Status" }), h("th", { text: "" }))));
   const tb = h("tbody");
+  requestCaps(state.customAlerts);
   for (const a of state.customAlerts) {
     const fired = state.firedAlerts[a.id];
     tb.append(h("tr", {},
-      h("td", { text: a.symbol + "  " + shortCa(a.address) }),
+      h("td", {}, a.symbol + "  " + shortCa(a.address), " ", capInline({ chain: a.chain, address: a.address, symbol: a.symbol })),
       h("td", { text: a.condition }),
       h("td", { class: "num", text: formatUsd(a.price) }),
       h("td", { class: fired ? "side-buy" : "", text: fired ? "Triggered" : "Watching" }),
@@ -2491,7 +2670,7 @@ function checkCustomAlerts(tokens) {
     if (!t || t.price == null) continue;
     const hit = a.condition === "above" ? t.price >= a.price : t.price <= a.price;
     if (hit) {
-      const msg = a.symbol + " is " + formatUsd(t.price) + " (" + a.condition + " " + formatUsd(a.price) + ") at " + formatET(new Date(), true);
+      const msg = a.symbol + capSuffix(t) + " is " + formatUsd(t.price) + " (" + a.condition + " " + formatUsd(a.price) + ") at " + formatET(new Date(), true);
       state.firedAlerts[a.id] = msg;
       notifyAlert("price", "Price alert", msg);
     }
@@ -2564,9 +2743,10 @@ async function whaleTick() {
         wallet: a.tx_from_address || "", tx: a.tx_hash, net, network: tok.network,
         symbol: tok.symbol, name: tok.name, address: tok.address, pool: tok.pool, chainLabel: tok.chainLabel,
         price: a.kind === "sell" ? num(a.price_from_in_usd) : num(a.price_to_in_usd),
+        mc: tok.mc, fdv: tok.fdv,
       });
       if (a.kind !== "sell" && new Date(a.block_timestamp).getTime() > Math.max(PAGE_START, Date.now() - 180000)) {
-        notifyAlert("whale", "Whale buy", tok.symbol + " " + formatUsd(usd, "size") + " by " + shortCa(a.tx_from_address || ""));
+        notifyAlert("whale", "Whale buy", tok.symbol + capSuffix(tok) + " " + formatUsd(usd, "size") + " by " + shortCa(a.tx_from_address || ""));
       }
     }
     pruneWhales();
@@ -2679,6 +2859,7 @@ function refreshWhaleBody() {
 function whaleBody() {
   const repeat = whaleRepeatStats();
   const rows = [...whale.trades.values()].filter((r) => whale.side === "all" || r.side === whale.side);
+  requestCaps(rows);
   const box = h("div");
   const repeats = [...repeat.entries()].filter(([, s]) => s.buys >= 2 || s.tokens.size >= 2).sort((a, b) => b[1].usd - a[1].usd);
   if (repeats.length) {
@@ -2708,7 +2889,7 @@ function whaleBody() {
     const isRepeat = s && (s.buys >= 2 || s.tokens.size >= 2);
     tb.append(h("tr", {},
       h("td", { class: "mono", text: formatEtClock(r.t) }),
-      h("td", {}, h("a", { href: "#", text: r.symbol, onclick: (e) => { e.preventDefault(); openWhaleToken(r); } })),
+      h("td", {}, h("a", { href: "#", text: r.symbol, onclick: (e) => { e.preventDefault(); openWhaleToken(r); } }), " ", capInline(r)),
       h("td", { text: r.chainLabel }),
       h("td", { class: r.side === "buy" ? "side-buy" : "side-sell", text: r.side === "buy" ? "Buy" : "Sell" }),
       h("td", { class: "num", text: formatUsd(r.usd, "size") }),
@@ -2738,6 +2919,7 @@ function whaleCard(r, s) {
       h("div", {},
         h("div", { class: "name-row" },
           h("span", { class: "sym", text: r.symbol }),
+          capInline(r),
           h("span", { class: "chip", text: r.chainLabel }),
           h("span", { class: r.side === "buy" ? "chip up" : "chip down", text: r.side === "buy" ? "Buy" : "Sell" }),
           isRepeat ? h("span", { class: "chip whale", text: "repeat ×" + s.buys }) : null,
@@ -3092,7 +3274,7 @@ function addTrackedHit(hit) {
   const rows = [...tracked.hits.values()].filter((r) => new Date(r.t).getTime() >= cutoff).sort((a, b) => new Date(b.t) - new Date(a.t)).slice(0, 200);
   tracked.hits = new Map(rows.map((r) => [r.key, r]));
   if (hit.side === "buy" && new Date(hit.t).getTime() > PAGE_START - 60000) {
-    notifyAlert("tracked", hit.entry?.top ? "Top-15 profitable wallet buy" : "Tracked smart wallet buy", hit.walletAbbr + " bought " + (hit.symbol || shortCa(hit.mint)) + (hit.usd != null ? " for " + formatUsd(hit.usd, "size") : ""));
+    notifyAlert("tracked", hit.entry?.top ? "Top-15 profitable wallet buy" : "Tracked smart wallet buy", hit.walletAbbr + " bought " + (hit.symbol || shortCa(hit.mint)) + capSuffix({ address: hit.mint, network: "solana", mint: hit.mint, mc: hit.mc, fdv: hit.fdv }) + (hit.usd != null ? " for " + formatUsd(hit.usd, "size") : ""));
   }
   return true;
 }
@@ -3103,7 +3285,7 @@ function trackTradeMatch(a, tok, net) {
   addTrackedHit({
     key: "sig:" + a.tx_hash, t: a.block_timestamp, wallet: full, walletAbbr: w.wallet, entry: w,
     side: a.kind === "sell" ? "sell" : "buy", usd: num(a.volume_in_usd), symbol: tok.symbol, mint: tok.address,
-    network: tok.network, net, pool: tok.pool, tx: a.tx_hash, via: "Public trade match",
+    network: tok.network, net, pool: tok.pool, tx: a.tx_hash, via: "Public trade match", mc: tok.mc, fdv: tok.fdv,
   });
   if (onTrackedView()) refreshTrackedBody();
 }
@@ -3173,7 +3355,17 @@ async function ensureMintInfo(mints) {
     const pairs = await fetchJson(DS + "/tokens/v1/solana/" + need.slice(0, 30).join(","));
     for (const p of Array.isArray(pairs) ? pairs : []) {
       const a = p.baseToken?.address;
-      if (a && !tracked.mintInfo[a]) tracked.mintInfo[a] = { symbol: p.baseToken.symbol, pool: p.pairAddress, price: num(p.priceUsd) };
+      if (a) {
+        const prev = tracked.mintInfo[a] || {};
+        tracked.mintInfo[a] = {
+          symbol: p.baseToken.symbol || prev.symbol,
+          pool: p.pairAddress || prev.pool,
+          price: num(p.priceUsd) ?? prev.price,
+          mc: num(p.marketCap) ?? prev.mc,
+          fdv: num(p.fdv) ?? prev.fdv,
+        };
+        rememberCap("solana", a, num(p.marketCap), num(p.fdv));
+      }
     }
   } catch { /* symbols optional */ }
   for (const m of need) if (!tracked.mintInfo[m]) tracked.mintInfo[m] = { symbol: null };
@@ -3206,7 +3398,7 @@ async function trackedTick() {
       addTrackedHit({
         key: "sig:" + s.signature, t: new Date(s.blockTime * 1000).toISOString(), wallet: w._full, walletAbbr: w.wallet, entry: w,
         side: sw.side, usd: sw.usd, symbol: info.symbol || null, mint: sw.mint, network: "solana", net: "solana",
-        pool: info.pool || "", tx: s.signature, via: "Solana RPC",
+        pool: info.pool || "", tx: s.signature, via: "Solana RPC", mc: info.mc, fdv: info.fdv,
       });
     }
   } catch (e) { tracked.rpcErr = e.message; }
@@ -3302,12 +3494,13 @@ function trackedBody() {
   const box = h("div");
   if (tracked.err && !tracked.list.length) { box.append(h("div", { class: "empty", text: "Tracked wallet list unavailable: " + tracked.err })); return box; }
   const rows = [...tracked.hits.values()];
+  requestCaps(rows);
   if (!rows.length) { box.append(h("div", { class: "empty", text: tracked.list.length ? "No swaps from tracked wallets yet in the last 6 hours. Wallets are checked one at a time, about every 20 seconds while this tab is open." : "Loading tracked wallet list…" })); return box; }
   if (isMobile()) {
     for (const r of rows) box.append(h("div", { class: "token-card", style: { marginBottom: "8px", cursor: "default" } },
       h("div", { class: "top" },
         h("div", {},
-          h("div", { class: "name-row" }, h("span", { class: "sym", text: r.symbol || shortCa(r.mint) }),
+          h("div", { class: "name-row" }, h("span", { class: "sym", text: r.symbol || shortCa(r.mint) }), capInline(r),
             h("span", { class: r.side === "buy" ? "chip up" : "chip down", text: r.side === "buy" ? "Buy" : "Sell" }),
             h("span", { class: "chip tracked", text: trackedTag(r.entry) })),
           h("div", { class: "sub" }, formatEtClock(r.t) + " · ", trackedWalletLink(r), " · " + r.via)),
@@ -3322,7 +3515,7 @@ function trackedBody() {
     tb.append(h("tr", {},
       h("td", { class: "mono", text: formatEtClock(r.t) }),
       h("td", {}, trackedWalletLink(r), h("span", { class: "chip tracked", text: trackedTag(r.entry) })),
-      h("td", {}, h("a", { href: "#", text: r.symbol || shortCa(r.mint), onclick: (e) => { e.preventDefault(); resolveAndSelect("solana", r.mint); } })),
+      h("td", {}, h("a", { href: "#", text: r.symbol || shortCa(r.mint), onclick: (e) => { e.preventDefault(); resolveAndSelect("solana", r.mint); } }), " ", capInline(r)),
       h("td", { class: r.side === "buy" ? "side-buy" : "side-sell", text: r.side === "buy" ? "Buy" : "Sell" }),
       h("td", { class: "num", text: r.usd == null ? "—" : formatUsd(r.usd, "size") }),
       h("td", { class: "sub", text: r.via }),
