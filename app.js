@@ -127,19 +127,89 @@ function saveJson(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* quota */ }
 }
 
-let backoffUntil = 0;
-let backoffMs = 2000;
+const GT_HOST = "api.geckoterminal.com";
+const GT_GAP_MS = 2200;
+const HOST_LABEL = {
+  "api.geckoterminal.com": "GeckoTerminal",
+  "api.dexscreener.com": "DexScreener",
+  "api.coingecko.com": "CoinGecko",
+  "solana-rpc.publicnode.com": "Solana RPC",
+  "api.rugcheck.xyz": "RugCheck",
+  "api.gopluslabs.io": "GoPlus",
+};
 
-const hostBackoff = {};
+const hostState = {}; // host -> { until, backoffMs, netBackoffMs }
+let gtNextAt = 0;
+let gtLock = Promise.resolve();
+
 function hostOf(url) { try { return new URL(url, location.href).host; } catch { return ""; } }
-function hostBlocked(url) { return Date.now() < (hostBackoff[hostOf(url)] || 0); }
-function gtBlocked() { return Date.now() < (hostBackoff["api.geckoterminal.com"] || 0); }
+function hostStateFor(host) {
+  if (!hostState[host]) hostState[host] = { until: 0, backoffMs: 2000, netBackoffMs: 0 };
+  return hostState[host];
+}
+function hostBlocked(url) { return Date.now() < (hostStateFor(hostOf(url)).until || 0); }
+function gtBlocked() { return Date.now() < (hostStateFor(GT_HOST).until || 0); }
+function refreshRateLimitedUntil() {
+  const now = Date.now();
+  let max = 0;
+  for (const st of Object.values(hostState)) {
+    if (st.until - now > 5000) max = Math.max(max, st.until);
+  }
+  state.rateLimitedUntil = max;
+}
 function noteBackoff(url, ms) {
-  const hst = hostOf(url);
-  hostBackoff[hst] = Date.now() + ms;
-  state.rateLimitedUntil = Math.max(...Object.values(hostBackoff));
+  hostStateFor(hostOf(url)).until = Date.now() + ms;
+  refreshRateLimitedUntil();
+}
+function clearHostBackoff(url) {
+  const st = hostStateFor(hostOf(url));
+  st.until = 0;
+  st.backoffMs = 2000;
+  st.netBackoffMs = 0;
+  refreshRateLimitedUntil();
+}
+function activeBackoffs(minMs = 5000) {
+  const now = Date.now();
+  return Object.entries(hostState)
+    .filter(([, st]) => st.until - now > minMs)
+    .sort((a, b) => b[1].until - a[1].until)
+    .map(([host, st]) => ({
+      host,
+      label: HOST_LABEL[host] || host,
+      until: st.until,
+    }));
+}
+function backoffStatusText(style) {
+  const list = activeBackoffs(5000);
+  if (!list.length) return null;
+  if (style === "stamp") {
+    return list.map((b) => b.label + " until " + formatEtClock(new Date(b.until))).join(", ").replace(/^/, "backing off ");
+  }
+  if (list.length === 1) {
+    return list[0].label + " backoff until " + formatEtClock(new Date(list[0].until));
+  }
+  return "Backoff: " + list.map((b) => b.label + " until " + formatEtClock(new Date(b.until))).join(", ");
+}
+async function spaceGtCall() {
+  let release;
+  const prev = gtLock;
+  gtLock = new Promise((r) => { release = r; });
+  try {
+    await prev;
+    const wait = gtNextAt - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    gtNextAt = Date.now() + GT_GAP_MS;
+  } finally {
+    release();
+  }
 }
 async function fetchJson(url, { signal, timeout = 20000, cacheBust = false } = {}) {
+  if (hostBlocked(url)) {
+    const err = new Error("Backing off after a 429");
+    err.code = "BACKOFF";
+    throw err;
+  }
+  if (hostOf(url) === GT_HOST) await spaceGtCall();
   if (hostBlocked(url)) {
     const err = new Error("Backing off after a 429");
     err.code = "BACKOFF";
@@ -157,8 +227,16 @@ async function fetchJson(url, { signal, timeout = 20000, cacheBust = false } = {
     } catch (netErr) {
       // A 429 from GeckoTerminal arrives without CORS headers, so the browser reports a network/CORS error.
       if (netErr.name !== "AbortError" && hostOf(url) !== location.host) {
-        backoffMs = Math.min(Math.max(backoffMs * 2, 15000), 120000);
-        noteBackoff(url, backoffMs);
+        const host = hostOf(url);
+        const st = hostStateFor(host);
+        let wait;
+        if (host === GT_HOST) {
+          st.netBackoffMs = st.netBackoffMs ? Math.min(st.netBackoffMs * 2, 60000) : 10000;
+          wait = st.netBackoffMs;
+        } else {
+          wait = 8000;
+        }
+        noteBackoff(url, wait);
         const err = new Error("Request blocked or rate limited; backing off");
         err.code = "429";
         throw err;
@@ -166,10 +244,11 @@ async function fetchJson(url, { signal, timeout = 20000, cacheBust = false } = {
       throw netErr;
     }
     if (res.status === 429) {
+      const st = hostStateFor(hostOf(url));
       const ra = res.headers.get("Retry-After");
-      const wait = ra && /^\d+$/.test(ra) ? Number(ra) * 1000 : Math.min(backoffMs * 2, 120000);
-      backoffMs = Math.min(Math.max(wait, 15000), 120000);
-      noteBackoff(url, backoffMs);
+      const wait = ra && /^\d+$/.test(ra) ? Number(ra) * 1000 : Math.min(Math.max(st.backoffMs * 2, 15000), 120000);
+      st.backoffMs = Math.min(Math.max(wait, 15000), 120000);
+      noteBackoff(url, wait);
       const err = new Error("Rate limited (429); backing off");
       err.code = "429";
       throw err;
@@ -179,7 +258,7 @@ async function fetchJson(url, { signal, timeout = 20000, cacheBust = false } = {
       err.code = res.status;
       throw err;
     }
-    backoffMs = 2000;
+    clearHostBackoff(url);
     return await res.json();
   } finally {
     clearTimeout(timer);
@@ -880,7 +959,8 @@ function stamp(kind, at, err) {
   if (kind) bits.push(kind);
   if (at) bits.push("updated " + formatEtClock(at));
   if (err) bits.push("error: " + err);
-  if (state.rateLimitedUntil > Date.now()) bits.push("backing off until " + formatEtClock(new Date(state.rateLimitedUntil)));
+  const backoffBit = backoffStatusText("stamp");
+  if (backoffBit) bits.push(backoffBit);
   return bits.join(" · ");
 }
 
@@ -973,8 +1053,9 @@ function renderStatus() {
   const hlAsOf = state.hlSmart?.asOfET;
   el.append(h("span", { class: "pill snap", text: hlAsOf ? "HL stock perps as of " + hlAsOf : (state.hlSmartErr ? "HL stock perps: " + state.hlSmartErr : "Loading HL stock perps…") }));
   el.append(muteButton());
-  if (state.rateLimitedUntil > Date.now()) {
-    el.append(h("span", { class: "pill danger", text: "API backoff until " + formatEtClock(new Date(state.rateLimitedUntil)) }));
+  const backoffPill = backoffStatusText("pill");
+  if (backoffPill) {
+    el.append(h("span", { class: "pill danger", text: backoffPill }));
   }
 }
 
@@ -2410,8 +2491,8 @@ function checkCustomAlerts(tokens) {
 
 /* ---------- Live on-chain whale flow (public GeckoTerminal trades, not smart-money labeled) ---------- */
 const LS_WHALE = "smt-whale-v1";
-const WHALE_POOL_EVERY = 12000;     // one pool every 12s while Whale Flow is open
-const WHALE_POOL_IDLE = 30000;      // one pool every 30s in the background
+const WHALE_POOL_EVERY = 30000;     // one pool every 30s while Whale Flow is open
+const WHALE_POOL_IDLE = 60000;      // one pool every 60s in the background
 const WHALE_GLOBAL_EVERY = 120000;  // all-chain trending list refresh
 const WHALE_MAX_POOLS = 10;
 const WHALE_KEEP = 250;
@@ -2550,7 +2631,7 @@ function renderWhales() {
     h("div", { class: "panel-body", id: "whale-body" }, whaleBody())
   );
   wrap.append(panel);
-  wrap.append(h("p", { class: "page-lead", text: "Refresh: one trending pool is checked every 12 seconds in rotation while this tab is open (every 30 seconds in the background), across the top " + WHALE_MAX_POOLS + " pools, so each pool about every 2 minutes. GeckoTerminal's free API allows only a few calls per minute, so this is deliberately gentle. Trades from the last 60 minutes are kept. Polling pauses when this browser tab is hidden and backs off on rate limits. Your size, side and chain settings are saved in this browser." }));
+  wrap.append(h("p", { class: "page-lead", text: "Refresh: one trending pool is checked every 30 seconds in rotation while this tab is open (every 60 seconds in the background), across the top " + WHALE_MAX_POOLS + " pools, so each pool about every 5 minutes while this tab is open (about 10 minutes in the background). GeckoTerminal's free API allows only a few calls per minute, so this is deliberately gentle. Trades from the last 60 minutes are kept. Polling pauses when this browser tab is hidden and backs off on rate limits. Your size, side and chain settings are saved in this browser." }));
   return wrap;
 }
 function setWhaleThreshold(v) {
