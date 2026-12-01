@@ -560,3 +560,33 @@ table.data tr.fp-hit td { background: rgba(38, 198, 218, 0.05); }
 @media (max-width: 768px) {
   .fp-news { max-width: 220px; }
 }
+
+.m7-up { color: #26c6da !important; }
+.m7-down { color: #e8eef5 !important; }
+.m7-flat { color: var(--text-dim); }
+.m7-rvol-hot { color: #26c6da; font-weight: 600; }
+.m7-context {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.m7-ctx-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.m7-ctx-sym { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+.m7-ctx-px { font-size: 20px; font-weight: 600; margin-top: 2px; }
+.m7-ctx-chg { font-size: 14px; font-weight: 600; margin-top: 2px; }
+.m7-ctx-rvol { font-size: 11px; margin-top: 4px; }
+table.m7-table td { vertical-align: top; }
+table.m7-table tr.m7-strong td { background: rgba(38, 198, 218, 0.06); }
+.m7-rank { color: var(--text-mute); width: 28px; }
+.m7-px-lab { font-size: 10px; margin-top: 2px; }
+.m7-levels { font-size: 11px; color: var(--text-dim); line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 768px) {
+  .m7-context { grid-template-columns: 1fr; }
+  .m7-levels { white-space: normal; }
+}

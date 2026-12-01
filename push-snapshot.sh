@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Merge new GMGN wallets, refresh the Hyperliquid stock-perp snapshot, then commit
-# data/smart-money.json, data/smart-wallets.json, data/hl-smart.json, data/five-pillars.json and (when
+# data/smart-money.json, data/smart-wallets.json, data/hl-smart.json, data/five-pillars.json, data/mag7.json and (when
 # changed) data/gmgn-top-wallets.json and push to main using $GH_TOKEN (never stored in .git/config).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -44,6 +44,21 @@ else
   echo "five-pillars refresh skipped or invalid; not staging a new file" >&2
   if [ -f data/five-pillars.json ] && python3 -c "import json;d=json.load(open('data/five-pillars.json'));assert isinstance(d.get('meets5'), list)"; then
     FILES="$FILES data/five-pillars.json"
+  fi
+fi
+# Mag 7 scoreboard snapshot. Best-effort: a failed build keeps the
+# last good file and does not block the GMGN push.
+if python3 tools/build-mag7.py && python3 - <<'PYM7'
+import json
+d = json.load(open("data/mag7.json"))
+assert d.get("asOfET") and isinstance(d.get("names"), list) and 4 <= len(d["names"]) <= 7
+PYM7
+then
+  FILES="$FILES data/mag7.json"
+else
+  echo "mag7 refresh skipped or invalid; not staging a new file" >&2
+  if [ -f data/mag7.json ] && python3 -c "import json;d=json.load(open('data/mag7.json'));assert isinstance(d.get('names'), list) and d['names']"; then
+    FILES="$FILES data/mag7.json"
   fi
 fi
 AS_OF=$(python3 - <<'PYASOF'

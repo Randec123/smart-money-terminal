@@ -721,9 +721,24 @@ def build() -> dict:
     }
 
 
+
+
+def maybe_build_mag7() -> None:
+    """Best-effort: also refresh the Mag 7 snapshot so the 30-min morning
+    routine that only invokes this script still writes data/mag7.json."""
+    script = Path(__file__).resolve().parent / "build-mag7.py"
+    if not script.exists():
+        return
+    import subprocess
+    r = subprocess.run([sys.executable, str(script)], cwd=str(Path(__file__).resolve().parent.parent))
+    if r.returncode != 0:
+        eprint("mag7 snapshot build failed; five-pillars was still written")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build the WickHound 5 Pillars snapshot JSON")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--skip-mag7", action="store_true", help="Do not also build data/mag7.json")
     args = parser.parse_args()
     data = build()
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -738,6 +753,8 @@ def main() -> int:
         f"{len(data['meets5'])} meet 5/5, {len(data['nearMiss'])} near-miss 4/5 "
         f"(universe {data['universeCount']})"
     )
+    if not args.skip_mag7:
+        maybe_build_mag7()
     return 0
 
 
