@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Merge new GMGN wallets, refresh the Hyperliquid stock-perp snapshot, then commit
-# data/smart-money.json, data/smart-wallets.json, data/hl-smart.json and (when
+# data/smart-money.json, data/smart-wallets.json, data/hl-smart.json, data/five-pillars.json and (when
 # changed) data/gmgn-top-wallets.json and push to main using $GH_TOKEN (never stored in .git/config).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -29,6 +29,21 @@ else
   echo "hl-smart refresh skipped or invalid; not staging a new file" >&2
   if [ -f data/hl-smart.json ] && python3 -c "import json;d=json.load(open('data/hl-smart.json'));assert d.get('tickers')"; then
     FILES="$FILES data/hl-smart.json"
+  fi
+fi
+# 5 Pillars US-stock snapshot. Best-effort: a failed build keeps the
+# last good file and does not block the GMGN push.
+if python3 tools/build-five-pillars.py && python3 - <<'PYFP'
+import json
+d = json.load(open("data/five-pillars.json"))
+assert d.get("asOfET") and isinstance(d.get("meets5"), list) and isinstance(d.get("nearMiss"), list)
+PYFP
+then
+  FILES="$FILES data/five-pillars.json"
+else
+  echo "five-pillars refresh skipped or invalid; not staging a new file" >&2
+  if [ -f data/five-pillars.json ] && python3 -c "import json;d=json.load(open('data/five-pillars.json'));assert isinstance(d.get('meets5'), list)"; then
+    FILES="$FILES data/five-pillars.json"
   fi
 fi
 AS_OF=$(python3 - <<'PYASOF'

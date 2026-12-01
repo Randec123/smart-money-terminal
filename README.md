@@ -3,9 +3,9 @@
 A public, no-sign-in website that looks like the desktop and mobile WickHound Terminal Pages.
 
 - **Live, in the browser:** major-coin prices, Solana trending and new pools, boosted tokens, search, the selected token’s candlestick chart, and its public trades. These fetch straight from CoinGecko, GeckoTerminal, and DexScreener. No API keys.
-- **Snapshot, not live:** smart-wallet / KOL counts, GMGN Smart Net Inflow, early accumulation, and insider / top-10 / sniper percentages, from [`data/smart-money.json`](data/smart-money.json). Hyperliquid stock-perp wallet entries and entry-price charts are from [`data/hl-smart.json`](data/hl-smart.json). Both are labeled with an **as of** timestamp so they are never mistaken for a live feed.
+- **Snapshot, not live:** smart-wallet / KOL counts, GMGN Smart Net Inflow, early accumulation, and insider / top-10 / sniper percentages, from [`data/smart-money.json`](data/smart-money.json). Hyperliquid stock-perp wallet entries and entry-price charts are from [`data/hl-smart.json`](data/hl-smart.json), and the **5 Pillars** US-stock scanner is from [`data/five-pillars.json`](data/five-pillars.json). Each is labeled with an **as of** timestamp so it is never mistaken for a live feed.
 
-This repository is a static site: `index.html`, `app.js`, `styles.css`, and `data/smart-money.json`. There is no server-side code and there are no secrets.
+This repository is a static site: `index.html`, `app.js`, `styles.css`, and the JSON snapshots under `data/`. There is no server-side code and there are no secrets.
 
 ## Live site and repo
 
@@ -50,6 +50,7 @@ Every live panel shows a **LIVE** pill and a last-updated time in Eastern Time. 
 | Tracked Wallets (desktop nav, mobile “Wallets” tab) | **Primary:** `data/gmgn-top-wallets.json` (GMGN’s top 15 Solana smart wallets by 7D PnL, full addresses) polled through Solana RPC `solana-rpc.publicnode.com` (`getSignaturesForAddress` limit 5, `getTransaction` jsonParsed, `maxSupportedTransactionVersion: 1`). **Secondary:** `data/smart-wallets.json` (GMGN Smart Net Inflow wallets), matched only against the Whale Flow GeckoTerminal trade scan, never polled. Symbols from DexScreener `tokens/v1` | one top-15 wallet every 20s in rank order while on the tab (40s otherwise), ≥2.5s between RPC calls, 30–60s backoff on 403/429/network errors; lists reloaded every 10 min | Activity is tagged **top-15 profitable wallet** (primary) or **GMGN smart inflow** (secondary) in this tab, Whale Flow and alerts. The tab also lists “Top 15 by 7D PnL (GMGN, as of …)” with label/tags, 7D PnL, win rate, trades and a GMGN wallet link; those figures are GMGN’s at capture, not live. Secondary wallets are shown shortened by GMGN, so they match on the first 4 / last 4 characters (an inference) and learned addresses are kept in `localStorage` (`smt-resolved-wallets-v1`). Swap side/size come from balance changes (SOL, WSOL, USDC, USDT) and are estimates; **—** when unknown. Hits kept 6 h. The official `api.mainnet-beta.solana.com` RPC returned 403 and was not used. |
 | Alerts (sound, browser notification, in-page toast) | Whale Flow buys ≥ your threshold (or $150+ smart-wallet buys on young pools), tracked-wallet buys, watchlist/custom price alerts, Fib Pullback first touches of a 0.618 / 0.786 / 0.886 level, and Early Runner when gates 01–02, signal 04, and one extra signal all fire | as those feeds update | Opt-in toggles at the top of **Custom Alerts** (and the Early Runner tab), mute pill in the status bar, stored in `localStorage` (`smt-notify-v1`). Throttle: one per kind per 20s and 8 per 5 min (extra are counted as “held back”). Early Runner is also quiet midnight–8 AM ET and once per token per 2 hours. Only events after the page opened fire. Alerts work only while the site is open in a tab. |
 | Smart-money tabs | `data/smart-money.json` | on load, then every 5 minutes (cache-busted) | **Snapshot.** Its own as-of time is always shown |
+| 5 Pillars (desktop nav, mobile “Pillars” tab) | `data/five-pillars.json`, built by [`tools/build-five-pillars.py`](tools/build-five-pillars.py) from the Finviz public screener (universe, last price, volume, reported float), Yahoo Finance `day_gainers` / `small_cap_gainers` screeners, Yahoo daily charts (50-day average volume), and Yahoo Finance RSS headlines. Free public data only. | on load, then every 5 minutes (cache-busted). The JSON itself updates when the snapshot is rebuilt and pushed. | **Snapshot.** US-listed names that meet Ross Cameron’s five pillars from [this video](https://www.youtube.com/watch?v=su9N4hqxffM): up more than 10% on the day (6:08), RVOL ≥ 5× the 50-day average (6:14; 50-day at 3:49), a headline since the prior regular close (6:14), price $2–$20 (6:25), float under 20 million shares (6:30). A **Near miss — 4 of 5** section is listed underneath. News shows the headline, source, and time in ET. The $1.50–$6 small-account band mentioned at 6:25 is a preference badge, not a hard gate. Premarket and the regular session matter most (the 9:30 ET open). There is no Low Float tab in this terminal; this tab is the stock scanner. |
 
 DexScreener `token-profiles/latest/v1` was verified (HTTP 200, CORS `*`) and is available for a later panel; the first version uses boosts, search, and token snapshots instead.
 
@@ -63,6 +64,7 @@ These always show **SNAPSHOT as of 5:20 AM ET, Nov 13, 2026** (or whatever `asOf
 - **Accumulation** — First Buy / Buy More from that tape (Sakura’s two First Buys, Maxcoin’s $345.80 Buy More, and the other First Buy / Buy More prints). Smart-wallet count is **—**. A separate live public buy-side table sits underneath.
 - **KOL Signals** — KOL count is **—** for every token; GMGN did not show those counts.
 - **Nansen Scan** — **not connected**. No Nansen numbers are shown or invented.
+- **5 Pillars** — US stocks from [`data/five-pillars.json`](data/five-pillars.json). Always labeled **SNAPSHOT as of …**. Names that meet all five gates are listed first; 4-out-of-5 names are in a Near miss section. An empty list still shows the as-of time.
 - **Smart $** list tab — the GMGN trending 10 with insider / top-10 / sniper percentages from the capture. NVIDIA’s 65% insider holding is flagged as a risk. Duplicate SolanaOS and Sakura tickers keep their distinct CAs.
 
 Missing `smartWalletCount` and `kolCount` values are `null` in the file and render as **—**. Never write `0` to mean “not available.”
@@ -151,7 +153,13 @@ Built from every GMGN Smart Net Inflow row in `data/smart-money.json` and its gi
 4. New wallets get `firstSeen` = that snapshot and label `GMGN smart inflow`.
 5. Re-rank by snapshots seen, then buys, distinct tokens, buy USD; keep the top 50 (repeat wallets win).
 
-`push-snapshot.sh` stages `data/smart-money.json`, `data/smart-wallets.json`, `data/hl-smart.json` (when the Hyperliquid build succeeds) and, when present and valid, `data/gmgn-top-wallets.json`.
+`push-snapshot.sh` stages `data/smart-money.json`, `data/smart-wallets.json`, `data/hl-smart.json` (when the Hyperliquid build succeeds), `data/five-pillars.json` (when the 5 Pillars build succeeds) and, when present and valid, `data/gmgn-top-wallets.json`.
+
+## `data/five-pillars.json` (5 Pillars tab)
+
+Built by [`tools/build-five-pillars.py`](tools/build-five-pillars.py). Top-level: `asOfET`, `asOfISO`, `session` (`premarket` / `regular` / `after-hours` / `closed`), `sessionDate`, `priorCloseET`, `source`, `disclaimer`, `video`, `gates`, `notes`, `universeCount`, `meets5[]`, `nearMiss[]`. Each row has `ticker`, `name`, `price`, `changePct`, `volume`, `avgVolume50d`, `rvol`, `rvolSource` (`yahoo-50d` or `finviz-avg`), `floatMillion`, `session`, `exchange`, `country`, `smallAccountPrice`, `pillars` (booleans for demand / rvol / news / price / float), `passed`, `failed`, and `news` (`headline`, `url`, `source`, `timeET`, `timeISO`) or `null`.
+
+Yahoo Finance quote and quoteSummary APIs return 401 without a crumb from the browser, so this tab is a snapshot rather than a live client-side scan. The existing hourly `smart-money-terminal-refresh` routine (8 AM–10 PM ET) will pick up a new file when `push-snapshot.sh` runs. For the 9:30 ET open, a tighter weekday cadence would stay much fresher: about every 10–15 minutes from 7:00–11:00 AM ET, then every 30–60 minutes through the cash close. That is more Yahoo/Finviz requests (a build is typically under two minutes and a few hundred public GETs) and was not added as a new routine — decide whether to tighten it.
 
 ## Hyperliquid Smart Money (stock perps)
 
@@ -178,8 +186,8 @@ python3 -m http.server 8080
 
 ## Layout
 
-- **Desktop:** dark terminal chrome, left sidebar (Live Alerts, Terminal, Early Runner, Accumulation, Flow, Watchlist, HL Stock Perps, KOL Signals, Nansen Scan, Fib Pullback, Custom Alerts, Whale Flow, Tracked Wallets), majors ticker, then the workspace. Terminal is a three-column layout: token list, chart + setup cards, trades.
-- **Phone (max-width 768px):** single column, bottom tab bar — Trending, Early, Alerts, Accum., Charts, Watch, HL, Fib, Whales, Wallets. Token cards expand to show insider / top-10 / sniper (on the snapshot list), copy CA, and links.
+- **Desktop:** dark terminal chrome, left sidebar (Live Alerts, Terminal, Early Runner, 5 Pillars, Accumulation, Flow, Watchlist, HL Stock Perps, KOL Signals, Nansen Scan, Fib Pullback, Custom Alerts, Whale Flow, Tracked Wallets), majors ticker, then the workspace. Terminal is a three-column layout: token list, chart + setup cards, trades.
+- **Phone (max-width 768px):** single column, bottom tab bar — Trending, Early, Pillars, Alerts, Accum., Charts, Watch, HL, Fib, Whales, Wallets. Token cards expand to show insider / top-10 / sniper (on the snapshot list), copy CA, and links.
 
 ## Disclaimer
 
