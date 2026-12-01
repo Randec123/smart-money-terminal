@@ -6,8 +6,6 @@ const DS = "https://api.dexscreener.com";
 const CG = "https://api.coingecko.com/api/v3";
 const SMART_JSON = "data/smart-money.json";
 const HL_SMART_JSON = "data/hl-smart.json";
-const FIVE_PILLARS_JSON = "data/five-pillars.json";
-const MAG7_JSON = "data/mag7.json";
 const LS_HL_TICKER = "smt-hl-ticker-v1";
 const CANDLE_UP = "#26c6da";
 const CANDLE_DOWN = "#e8eef5";
@@ -40,8 +38,6 @@ const NAV = [
   { id: "alerts", label: "Live Alerts", kind: "snap" },
   { id: "terminal", label: "Terminal", kind: "live" },
   { id: "early", label: "Early Runner", kind: "live" },
-  { id: "mag7", label: "Mag 7", kind: "snap" },
-  { id: "pillars", label: "5 Pillars", kind: "snap" },
   { id: "accumulation", label: "Accumulation", kind: "snap" },
   { id: "flow", label: "Flow", kind: "live" },
   { id: "watchlist", label: "Watchlist", kind: "live" },
@@ -57,8 +53,6 @@ const NAV = [
 const MOBILE_TABS = [
   { id: "trending", label: "Trending" },
   { id: "early", label: "Early" },
-  { id: "mag7", label: "Mag7" },
-  { id: "pillars", label: "Pillars" },
   { id: "alerts", label: "Alerts" },
   { id: "accumulation", label: "Accum." },
   { id: "charts", label: "Charts" },
@@ -115,8 +109,6 @@ const state = {
   caInput: "",
   alertDraft: { condition: "above", price: "" },
   hlSmart: null, hlSmartAt: null, hlSmartErr: null,
-  fivePillars: null, fivePillarsAt: null, fivePillarsErr: null,
-  mag7: null, mag7At: null, mag7Err: null,
   hlTicker: loadJson(LS_HL_TICKER, "AAPL"),
   hlTf: "1d",
 };
@@ -1225,8 +1217,6 @@ function goNav(id) {
   state.nav = id;
   if (id === "terminal") state.mobileTab = "trending";
   else if (id === "early") state.mobileTab = "early";
-  else if (id === "mag7") state.mobileTab = "mag7";
-  else if (id === "pillars") state.mobileTab = "pillars";
   else if (id === "alerts") state.mobileTab = "alerts";
   else if (id === "accumulation") state.mobileTab = "accumulation";
   else if (id === "watchlist") state.mobileTab = "watchlist";
@@ -1266,8 +1256,6 @@ function renderMobileTabs() {
         state.mobileTab = item.id;
         if (item.id === "trending") { state.nav = "terminal"; state.listTab = "trending"; }
         else if (item.id === "early") state.nav = "early";
-        else if (item.id === "mag7") state.nav = "mag7";
-        else if (item.id === "pillars") state.nav = "pillars";
         else if (item.id === "alerts") state.nav = "alerts";
         else if (item.id === "accumulation") state.nav = "accumulation";
         else if (item.id === "charts") state.nav = "terminal";
@@ -1371,8 +1359,6 @@ function renderWorkspace() {
 
   if (view === "terminal" || view === "charts" || view === "m-trending") ws.append(renderTerminal(view));
   else if (view === "early") ws.append(renderEarly());
-  else if (view === "mag7") ws.append(renderMag7());
-  else if (view === "pillars") ws.append(renderFivePillars());
   else if (view === "alerts") ws.append(renderAlerts());
   else if (view === "accumulation") ws.append(renderAccumulation());
   else if (view === "flow") ws.append(renderFlow());
@@ -4414,367 +4400,6 @@ function renderEarly() {
 
 
 
-async function loadMag7() {
-  try {
-    const data = await fetchJson(MAG7_JSON, { cacheBust: true });
-    if (!data || typeof data !== "object") throw new Error("Invalid mag7.json");
-    if (!Array.isArray(data.names) || data.names.length < 1) throw new Error("Invalid mag7.json");
-    state.mag7 = data;
-    state.mag7At = new Date();
-    state.mag7Err = null;
-    if (state.nav === "mag7" || (isMobile() && state.mobileTab === "mag7")) renderWorkspace();
-    else renderStatus();
-  } catch (e) {
-    state.mag7Err = e.message || String(e);
-    if (state.nav === "mag7" || (isMobile() && state.mobileTab === "mag7")) renderWorkspace();
-    else renderStatus();
-  }
-}
-function formatMagPx(n, futures) {
-  if (n == null || !Number.isFinite(n)) return "—";
-  if (futures || Math.abs(n) >= 1000) {
-    return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
-  return formatStockPx(n);
-}
-function m7ChgClass(n) {
-  if (n == null || !Number.isFinite(n) || n === 0) return "m7-flat";
-  return n > 0 ? "m7-up" : "m7-down";
-}
-function m7SessionLabel(s) {
-  if (s === "premarket") return "Premarket";
-  if (s === "after-hours") return "After-hours";
-  if (s === "regular") return "Regular";
-  if (s === "futures") return "Futures";
-  if (s === "overnight") return "After-hours";
-  return s || "";
-}
-function m7NewsCell(row) {
-  const n = row && row.news;
-  if (!n || !n.headline) return h("span", { class: "mute", text: "—" });
-  const wrap = h("div", { class: "fp-news m7-news" });
-  if (n.url) wrap.append(h("a", { href: n.url, target: "_blank", rel: "noopener noreferrer", class: "fp-headline", text: n.headline }));
-  else wrap.append(h("span", { class: "fp-headline", text: n.headline }));
-  const meta = [];
-  if (n.source) meta.push(n.source);
-  if (n.timeET) meta.push(n.timeET);
-  if (meta.length) wrap.append(h("div", { class: "fp-news-meta mute", text: meta.join(" · ") }));
-  return wrap;
-}
-function m7LevelsCell(row) {
-  const lv = row && row.levels;
-  if (!lv) return h("span", { class: "mute", text: "—" });
-  const wrap = h("div", { class: "m7-levels" });
-  const pd = [];
-  if (lv.priorHigh != null) pd.push("H " + formatMagPx(lv.priorHigh));
-  if (lv.priorLow != null) pd.push("L " + formatMagPx(lv.priorLow));
-  if (lv.priorClose != null) pd.push("C " + formatMagPx(lv.priorClose));
-  if (pd.length) wrap.append(h("div", { text: "Pd " + pd.join("  ") }));
-  if (lv.extHigh != null && lv.extLow != null) {
-    const lab = lv.extLabel === "premarket" ? "PM" : (lv.extLabel === "after-hours" ? "AH" : (lv.extLabel || "Ext"));
-    wrap.append(h("div", { text: lab + " " + formatMagPx(lv.extLow) + "–" + formatMagPx(lv.extHigh) }));
-  }
-  const piv = (lv.pivots || []).filter((p) => p && p.level != null);
-  if (piv.length) {
-    wrap.append(h("div", { class: "mute", text: piv.map((p) => (p.name || "P") + " " + formatMagPx(p.level)).join("  ·  ") }));
-  }
-  if (!wrap.childNodes.length) return h("span", { class: "mute", text: "—" });
-  return wrap;
-}
-function m7Row(row, i) {
-  const tr = h("tr", { class: "m7-row" + (i === 0 ? " m7-strong" : "") });
-  tr.append(h("td", { class: "num m7-rank", text: String(i + 1) }));
-  const nameCell = h("td", { class: "m7-ticker" },
-    h("a", { href: "https://finance.yahoo.com/quote/" + encodeURIComponent(row.symbol), target: "_blank", rel: "noopener noreferrer", class: "fp-sym", text: row.symbol }),
-    h("div", { class: "fp-name mute", text: row.name || "" })
-  );
-  tr.append(nameCell);
-  const pxCell = h("td", { class: "num m7-px" },
-    h("div", { class: "mono", text: formatMagPx(row.price) })
-  );
-  if (row.priceLabel && row.priceLabel !== "regular") {
-    pxCell.append(h("div", { class: "m7-px-lab mute", text: m7SessionLabel(row.priceLabel) + (row.priceAsOfET ? " · " + row.priceAsOfET : "") }));
-  } else if (row.priceAsOfET) {
-    pxCell.append(h("div", { class: "m7-px-lab mute", text: row.priceAsOfET }));
-  }
-  tr.append(pxCell);
-  tr.append(h("td", { class: "num " + m7ChgClass(row.changePct), text: formatPct(row.changePct) }));
-  const rvolCls = "num m7-rvol" + (row.rvolHighlight ? " m7-rvol-hot" : "");
-  const rvolTitle = row.rvol == null
-    ? "No usable Webull or cached same-window volume"
-    : ((row.rvolSource === "webull" ? "Webull same-window RVOL" : "Cached same-window RVOL") + (row.rvolLabel ? " (" + row.rvolLabel + ")" : ""));
-  tr.append(h("td", { class: rvolCls, title: rvolTitle, text: row.rvol == null ? "—" : formatRvol(row.rvol) }));
-  tr.append(h("td", { class: "fp-news-td" }, m7NewsCell(row)));
-  tr.append(h("td", { class: "m7-lv-td" }, m7LevelsCell(row)));
-  return tr;
-}
-function m7Table(rows) {
-  const wrap = h("div", { class: "fp-table-wrap" });
-  const table = h("table", { class: "data m7-table" });
-  table.append(h("thead", {}, h("tr", {},
-    h("th", { class: "num", text: "#" }),
-    h("th", { text: "Name" }),
-    h("th", { class: "num", text: "Last" }),
-    h("th", { class: "num", text: "Change" }),
-    h("th", { class: "num", text: "RVOL" }),
-    h("th", { text: "News" }),
-    h("th", { text: "Levels" })
-  )));
-  const tbody = h("tbody");
-  rows.forEach((row, i) => tbody.append(m7Row(row, i)));
-  table.append(tbody);
-  wrap.append(table);
-  return wrap;
-}
-function m7ContextCard(row) {
-  const card = h("div", { class: "m7-ctx-card" });
-  const sym = row.displaySymbol || row.symbol;
-  card.append(h("div", { class: "m7-ctx-sym mute", text: sym }));
-  card.append(h("div", { class: "m7-ctx-px mono", text: formatMagPx(row.price, row.symbol === "NQ=F") }));
-  card.append(h("div", { class: "m7-ctx-chg " + m7ChgClass(row.changePct), text: formatPct(row.changePct) }));
-  const rvol = h("div", { class: "m7-ctx-rvol" + (row.rvolHighlight ? " m7-rvol-hot" : " mute") });
-  rvol.append(h("span", { text: "RVOL " + (row.rvol == null ? "—" : formatRvol(row.rvol)) }));
-  card.append(rvol);
-  if (row.priceLabel && row.priceLabel !== "regular") {
-    card.append(h("div", { class: "m7-px-lab mute", text: m7SessionLabel(row.priceLabel) }));
-  }
-  return card;
-}
-function renderMag7() {
-  const data = state.mag7;
-  const asOf = data && data.asOfET ? data.asOfET : null;
-  const err = state.mag7Err;
-  const wrap = h("div", { class: "stack", style: { maxWidth: "1280px" } });
-  wrap.append(h("h1", { class: "page-head", text: "Mag 7" }));
-  wrap.append(h("p", { class: "page-lead", text: "Magnificent 7 scoreboard from the Before the Bell brief: AAPL, MSFT, GOOGL, AMZN, META, NVDA and TSLA, ranked strongest to weakest, with SPY, QQQ and Nasdaq 100 futures for context. Last price uses premarket or after-hours prints when those sessions are open (or the last extended print after the close), percent is versus the prior regular close, and RVOL is the same clock window versus the prior 10 sessions. RVOL of 1.5× or more is highlighted. This is a snapshot, not a live feed." }));
-
-  const panel = h("div", { class: "panel" });
-  const stampBits = [];
-  if (asOf) stampBits.push("SNAPSHOT as of " + asOf);
-  else stampBits.push("SNAPSHOT");
-  if (data && data.windowLabel) stampBits.push(data.windowLabel);
-  if (err) stampBits.push("error: " + err);
-  const headTitle = data && data.strongest && data.weakest
-    ? ("Scoreboard  ·  " + data.strongest + " strongest, " + data.weakest + " weakest")
-    : "Scoreboard";
-  panel.append(h("div", { class: "panel-head" },
-    h("h2", { text: headTitle }),
-    h("span", { class: "pill snap", text: "Snapshot" }),
-    h("span", { class: "panel-updated", text: stampBits.join(" · ") })
-  ));
-  const rvol = data && data.rvol;
-  let note = "Teal-cyan is up, white is down. Key levels are prior-day high / low / close, the premarket or after-hours range, and the nearest floor pivots.";
-  if (rvol) {
-    note += " RVOL: " + (rvol.source || "—");
-    if (rvol.window) note += " (" + rvol.window + ")";
-    if (rvol.asOfET) note += ", as of " + rvol.asOfET;
-    note += ".";
-  }
-  panel.append(h("div", { class: "panel-note", text: note }));
-
-  if (!data && err) {
-    panel.append(h("div", { class: "panel-body" }, h("div", { class: "empty", text: "Could not load the Mag 7 snapshot" + (asOf ? " (last as of " + asOf + ")" : "") + ". " + err })));
-  } else if (!data || !(data.names || []).length) {
-    panel.append(h("div", { class: "panel-body" }, h("div", { class: "empty", text: "No Mag 7 prints in this snapshot" + (asOf ? " as of " + asOf : "") + "." })));
-  } else {
-    const body = h("div", { class: "panel-body" });
-    if ((data.context || []).length) {
-      const ctx = h("div", { class: "m7-context" });
-      data.context.forEach((row) => ctx.append(m7ContextCard(row)));
-      body.append(ctx);
-    }
-    body.append(m7Table(data.names));
-    panel.append(body);
-  }
-  wrap.append(panel);
-  if (data && data.disclaimer) wrap.append(h("p", { class: "page-lead fp-disclaimer", text: data.disclaimer }));
-  return wrap;
-}
-
-async function loadFivePillars() {
-  try {
-    const data = await fetchJson(FIVE_PILLARS_JSON, { cacheBust: true });
-    if (!data || typeof data !== "object") throw new Error("Invalid five-pillars.json");
-    if (!Array.isArray(data.meets5) || !Array.isArray(data.nearMiss)) throw new Error("Invalid five-pillars.json");
-    state.fivePillars = data;
-    state.fivePillarsAt = new Date();
-    state.fivePillarsErr = null;
-    if (state.nav === "pillars" || (isMobile() && state.mobileTab === "pillars")) renderWorkspace();
-    else renderStatus();
-  } catch (e) {
-    state.fivePillarsErr = e.message || String(e);
-    if (state.nav === "pillars" || (isMobile() && state.mobileTab === "pillars")) renderWorkspace();
-    else renderStatus();
-  }
-}
-function formatCount(n) {
-  if (n == null || !Number.isFinite(n)) return "—";
-  const abs = Math.abs(n);
-  if (abs >= 1e9) return (n / 1e9).toFixed(abs >= 1e10 ? 1 : 2).replace(/\.0$/, "") + "B";
-  if (abs >= 1e6) return (n / 1e6).toFixed(abs >= 1e7 ? 1 : 2).replace(/\.0$/, "") + "M";
-  if (abs >= 1e3) return (n / 1e3).toFixed(abs >= 1e4 ? 1 : 2).replace(/\.0$/, "") + "K";
-  return Math.round(n).toLocaleString("en-US");
-}
-function formatFloatM(n) {
-  if (n == null || !Number.isFinite(n)) return "—";
-  if (n >= 10) return n.toFixed(1).replace(/\.0$/, "") + "M";
-  if (n >= 1) return n.toFixed(2).replace(/0$/, "").replace(/\.0$/, "") + "M";
-  if (n >= 0.01) return n.toFixed(2) + "M";
-  return n.toFixed(3) + "M";
-}
-function formatRvol(n) {
-  if (n == null || !Number.isFinite(n)) return "—";
-  if (n >= 100) return n.toFixed(0) + "x";
-  if (n >= 10) return n.toFixed(1).replace(/\.0$/, "") + "x";
-  return n.toFixed(2).replace(/0$/, "").replace(/\.0$/, "") + "x";
-}
-function formatStockPx(n) {
-  if (n == null || !Number.isFinite(n)) return "—";
-  if (n >= 1) return "$" + n.toFixed(2);
-  if (n >= 0.1) return "$" + n.toFixed(3);
-  return "$" + n.toFixed(4);
-}
-function pillarLabels() {
-  return [
-    { id: "demand", short: "Demand" },
-    { id: "rvol", short: "RVOL" },
-    { id: "news", short: "News" },
-    { id: "price", short: "Price" },
-    { id: "float", short: "Float" },
-  ];
-}
-function pillarChips(row) {
-  const wrap = h("span", { class: "fp-chips" });
-  const pillars = row.pillars || {};
-  for (const p of pillarLabels()) {
-    const ok = !!pillars[p.id];
-    wrap.append(h("span", {
-      class: "chip " + (ok ? "gate-ok" : "gate-bad"),
-      text: p.short,
-      title: p.short + (ok ? " passed" : " missed"),
-    }));
-  }
-  return wrap;
-}
-function yahooQuoteUrl(ticker) {
-  return "https://finance.yahoo.com/quote/" + encodeURIComponent(ticker);
-}
-function fpNewsCell(row) {
-  const n = row.news;
-  if (!n || !n.headline) return h("span", { class: "mute", text: "—" });
-  const wrap = h("div", { class: "fp-news" });
-  if (n.url) wrap.append(h("a", { href: n.url, target: "_blank", rel: "noopener noreferrer", class: "fp-headline", text: n.headline }));
-  else wrap.append(h("span", { class: "fp-headline", text: n.headline }));
-  const meta = [];
-  if (n.source) meta.push(n.source);
-  if (n.timeET) meta.push(n.timeET);
-  if (meta.length) wrap.append(h("div", { class: "fp-news-meta mute", text: meta.join(" · ") }));
-  if (row.pillars && row.pillars.news === false && n.headline) {
-    wrap.append(h("div", { class: "fp-news-meta mute", text: "Older than the prior close — not counted" }));
-  }
-  return wrap;
-}
-function fpRow(row, near) {
-  const tr = h("tr", { class: near ? "fp-near" : "fp-hit" });
-  const nameCell = h("td", { class: "fp-ticker" },
-    h("a", { href: yahooQuoteUrl(row.ticker), target: "_blank", rel: "noopener noreferrer", class: "fp-sym", text: row.ticker }),
-    h("div", { class: "fp-name mute", text: row.name || "" })
-  );
-  if (row.smallAccountPrice) {
-    nameCell.append(h("span", { class: "chip", text: "small-acct pref", title: "Inside the $1.50–$6 small-account preference from the video, not a hard gate." }));
-  }
-  tr.append(nameCell);
-  tr.append(h("td", { class: "num", text: formatStockPx(row.price) }));
-  tr.append(h("td", { class: "num " + pctClass(row.changePct), text: formatPct(row.changePct) }));
-  const rvolTitle = row.rvolSource === "yahoo-50d"
-    ? "Volume vs 50-day average (Yahoo Finance daily bars)"
-    : (row.rvolSource === "finviz-avg" ? "Volume vs Finviz average volume (typically ~3 months); 50-day bars were unavailable" : "");
-  tr.append(h("td", { class: "num", title: rvolTitle, text: formatRvol(row.rvol) }));
-  tr.append(h("td", { class: "num", text: formatFloatM(row.floatMillion) }));
-  tr.append(h("td", { class: "num", text: formatCount(row.volume) }));
-  tr.append(h("td", { class: "fp-news-td" }, fpNewsCell(row)));
-  const miss = (row.failed || []).map((id) => {
-    const hit = pillarLabels().find((p) => p.id === id);
-    return hit ? hit.short : id;
-  }).join(", ");
-  tr.append(h("td", { class: "fp-miss" }, near ? (miss || "—") : pillarChips(row)));
-  return tr;
-}
-function fpTable(rows, near) {
-  if (!rows.length) return null;
-  const wrap = h("div", { class: "fp-table-wrap" });
-  const table = h("table", { class: "data fp-table" });
-  const thead = h("thead", {}, h("tr", {},
-    h("th", { text: "Ticker" }),
-    h("th", { class: "num", text: "Price" }),
-    h("th", { class: "num", text: "Change" }),
-    h("th", { class: "num", text: "RVOL" }),
-    h("th", { class: "num", text: "Float" }),
-    h("th", { class: "num", text: "Volume" }),
-    h("th", { text: "News" }),
-    h("th", { text: near ? "Missed" : "Pillars" })
-  ));
-  const tbody = h("tbody");
-  for (const row of rows) tbody.append(fpRow(row, near));
-  table.append(thead, tbody);
-  wrap.append(table);
-  return wrap;
-}
-function fpEmpty(asOf, err) {
-  const msg = err
-    ? "Could not load the 5 Pillars snapshot" + (asOf ? " (last as of " + asOf + ")" : "") + ". " + err
-    : ("No US stocks met all five pillars as of " + (asOf || "the last snapshot") + ". Near misses, if any, are listed below.");
-  return h("div", { class: "empty", text: msg });
-}
-function renderFivePillars() {
-  const data = state.fivePillars;
-  const asOf = data && data.asOfET ? data.asOfET : null;
-  const err = state.fivePillarsErr;
-  const wrap = h("div", { class: "stack", style: { maxWidth: "1240px" } });
-  wrap.append(h("h1", { class: "page-head", text: "5 Pillars" }));
-  wrap.append(h("p", { class: "page-lead" },
-    "US-listed stocks that meet Ross Cameron's five pillars of stock selection from ",
-    h("a", { href: "https://www.youtube.com/watch?v=su9N4hqxffM", target: "_blank", rel: "noopener noreferrer", text: "this video" }),
-    ": up more than 10% on the day, relative volume at least 5× the 50-day average, a news catalyst since the prior regular close, a price between $2 and $20, and a float under 20 million shares. When a name has news, the headline, source, and time (ET) are shown. This is a snapshot, not a live scan."
-  ));
-  const panel = h("div", { class: "panel" });
-  const stampBits = [];
-  if (asOf) stampBits.push("SNAPSHOT as of " + asOf);
-  else stampBits.push("SNAPSHOT");
-  if (data && data.session) stampBits.push(data.session);
-  if (err) stampBits.push("error: " + err);
-  panel.append(h("div", { class: "panel-head" },
-    h("h2", { text: "Meet all 5" }),
-    h("span", { class: "pill snap", text: "Snapshot" }),
-    h("span", { class: "panel-updated", text: stampBits.join(" · ") })
-  ));
-  const note = data && data.gates
-    ? "Demand > 10% (video 6:08) · RVOL ≥ 5× 50-day avg (6:14, 50-day at 3:49) · News since the prior close (6:14) · Price $2–$20 (6:25) · Float under 20M shares (6:30). The $1.50–$6 small-account band is a preference, not a hard gate."
-    : "Thresholds follow the five pillars spoken in the video.";
-  panel.append(h("div", { class: "panel-note", text: note }));
-  const meets = (data && data.meets5) || [];
-  if (!data && err) panel.append(h("div", { class: "panel-body" }, fpEmpty(asOf, err)));
-  else if (!meets.length) panel.append(h("div", { class: "panel-body" }, fpEmpty(asOf, null)));
-  else panel.append(h("div", { class: "panel-body" }, fpTable(meets, false)));
-  wrap.append(panel);
-
-  const near = (data && data.nearMiss) || [];
-  const nearPanel = h("div", { class: "panel" });
-  nearPanel.append(h("div", { class: "panel-head" },
-    h("h2", { text: "Near miss — 4 of 5" }),
-    h("span", { class: "panel-updated", text: near.length ? (near.length + (near.length === 1 ? " name" : " names")) : "" })
-  ));
-  nearPanel.append(h("div", { class: "panel-note", text: "In the video, several trades were still taken at 4 out of 5, usually when the missing pillar was news. The missed pillar is marked on each row." }));
-  if (!near.length) {
-    nearPanel.append(h("div", { class: "panel-body" }, h("div", { class: "empty", text: "No 4-out-of-5 names in this snapshot" + (asOf ? " as of " + asOf : "") + "." })));
-  } else {
-    nearPanel.append(h("div", { class: "panel-body" }, fpTable(near, true)));
-  }
-  wrap.append(nearPanel);
-  if (data && data.disclaimer) wrap.append(h("p", { class: "page-lead fp-disclaimer", text: data.disclaimer }));
-  return wrap;
-}
-
 function startPollers() {
   for (const p of pollers) clearInterval(p);
   pollers = [];
@@ -4790,8 +4415,6 @@ function startPollers() {
   every(() => { if (state.listTab === "boosted") loadBoosts(); }, INTERVAL.boosts);
   every(loadSmartMoney, INTERVAL.smartMoney);
   every(loadHlSmart, INTERVAL.smartMoney);
-  every(loadFivePillars, INTERVAL.smartMoney);
-  every(loadMag7, INTERVAL.smartMoney);
   every(loadWatchlist, INTERVAL.watchlist);
   every(() => { if (chartVisible()) loadCandles(tokenAbort?.signal); }, INTERVAL.candles);
   every(() => { if (chartVisible()) loadTrades(tokenAbort?.signal); }, INTERVAL.trades);
@@ -4801,7 +4424,7 @@ function init() {
   applyHash();
   renderAll();
   Promise.all([
-    loadMajors(), loadSmartMoney(), loadHlSmart(), loadFivePillars(), loadMag7(), loadTrendingCycle(), loadWatchlist(),
+    loadMajors(), loadSmartMoney(), loadHlSmart(), loadTrendingCycle(), loadWatchlist(),
   ]).then(() => {
     if (state.selected) {
       if (tokenAbort) tokenAbort.abort();
