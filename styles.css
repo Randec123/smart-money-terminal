@@ -544,3 +544,38 @@ tr.early-hit td { background: rgba(38, 198, 218, 0.06); }
 tr.early-filtered td { opacity: 0.78; }
 .token-card.early-hit { border-color: rgba(38, 198, 218, 0.4); }
 .mute { color: var(--text-mute); }
+
+/* Chain Volume tab */
+.cv-page { max-width: 1280px; }
+.cv-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 8px; vertical-align: baseline; }
+.chart-legend .cv-dot { margin-right: 5px; }
+.cv-bar-track { height: 3px; border-radius: 2px; background: var(--border); margin-top: 4px; min-width: 90px; }
+.cv-bar-fill { height: 100%; border-radius: 2px; }
+.cv-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--bg-panel); }
+.cv-controls .cv-total { margin-left: auto; }
+.cv-range { margin-left: auto; display: inline-flex; gap: 6px; }
+.cv-days { max-height: 360px; overflow: auto; }
+.cv-table-wrap { overflow-x: auto; }
+.cv-notes { margin: 0; padding: 10px 12px 10px 28px; font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+.cv-chart { padding: 8px 12px 12px; }
+.cv-svg { width: 100%; height: 240px; display: block; overflow: visible; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.filter { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.filter label { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-mute); font-weight: 600; }
+.filter input, .filter select {
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: 7px;
+  padding: 6px 8px; font-size: 12px; min-width: 110px;
+}
+.filter input[type="date"] { font-family: var(--mono); min-width: 130px; color-scheme: dark; }
+.filter input:focus, .filter select:focus { border-color: var(--accent); outline: none; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+table.data th.num { text-align: right; }
+table.data.static-rows tr { cursor: default; }
+table.data tr.cv-lead td { background: rgba(38, 198, 218, 0.06); }
+.chip.partial { color: var(--amber); border-color: rgba(245, 166, 35, 0.4); background: var(--amber-soft); font-weight: 600; }
+@media (max-width: 768px) {
+  .cv-controls { gap: 6px; }
+  .cv-controls .cv-total { margin-left: 0; width: 100%; }
+  .mobile-tabs button { font-size: 9px; padding: 8px 1px; }
+}

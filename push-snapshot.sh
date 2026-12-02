@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Merge new GMGN wallets, refresh the Hyperliquid stock-perp snapshot, then commit
-# data/smart-money.json, data/smart-wallets.json, data/hl-smart.json and (when
-# changed) data/gmgn-top-wallets.json and push to main using $GH_TOKEN (never stored in .git/config).
+# data/smart-money.json, data/smart-wallets.json, data/hl-smart.json,
+# data/chain-volume.json and (when changed) data/gmgn-top-wallets.json and push
+# to main using $GH_TOKEN (never stored in .git/config).
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -n "${GH_TOKEN:-}" ] || { echo "GH_TOKEN not set" >&2; exit 1; }
@@ -29,6 +30,21 @@ else
   echo "hl-smart refresh skipped or invalid; not staging a new file" >&2
   if [ -f data/hl-smart.json ] && python3 -c "import json;d=json.load(open('data/hl-smart.json'));assert d.get('tickers')"; then
     FILES="$FILES data/hl-smart.json"
+  fi
+fi
+# Chain Volume (DefiLlama free API, daily data). The builder itself skips the
+# refetch when data/chain-volume.json is under 3 hours old. Best-effort.
+if python3 tools/build-chain-volume.py && python3 - <<'PYCV'
+import json
+d = json.load(open("data/chain-volume.json"))
+assert d.get("asOfET") and d.get("days") and isinstance(d.get("chains"), list) and d.get("volume")
+PYCV
+then
+  FILES="$FILES data/chain-volume.json"
+else
+  echo "chain-volume refresh skipped or invalid; not staging a new file" >&2
+  if [ -f data/chain-volume.json ] && python3 -c "import json;d=json.load(open('data/chain-volume.json'));assert d.get('days') and d.get('volume')"; then
+    FILES="$FILES data/chain-volume.json"
   fi
 fi
 AS_OF=$(python3 - <<'PYASOF'

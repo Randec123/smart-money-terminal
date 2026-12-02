@@ -6,6 +6,7 @@ const DS = "https://api.dexscreener.com";
 const CG = "https://api.coingecko.com/api/v3";
 const SMART_JSON = "data/smart-money.json";
 const HL_SMART_JSON = "data/hl-smart.json";
+const CHAIN_VOL_JSON = "data/chain-volume.json";
 const LS_HL_TICKER = "smt-hl-ticker-v1";
 const CANDLE_UP = "#26c6da";
 const CANDLE_DOWN = "#e8eef5";
@@ -37,6 +38,7 @@ const MAJORS_SPEC = [
 const NAV = [
   { id: "alerts", label: "Live Alerts", kind: "snap" },
   { id: "terminal", label: "Terminal", kind: "live" },
+  { id: "chains", label: "Chain Volume", kind: "snap" },
   { id: "early", label: "Early Runner", kind: "live" },
   { id: "accumulation", label: "Accumulation", kind: "snap" },
   { id: "flow", label: "Flow", kind: "live" },
@@ -58,6 +60,7 @@ const MOBILE_TABS = [
   { id: "charts", label: "Charts" },
   { id: "watchlist", label: "Watch" },
   { id: "hl-smart", label: "HL" },
+  { id: "chains", label: "Chains" },
   { id: "fib", label: "Fib" },
   { id: "whales", label: "Whales" },
   { id: "wallets", label: "Wallets" },
@@ -111,6 +114,7 @@ const state = {
   hlSmart: null, hlSmartAt: null, hlSmartErr: null,
   hlTicker: loadJson(LS_HL_TICKER, "AAPL"),
   hlTf: "1d",
+  chainVol: null, chainVolErr: null, chainDay: null, chainRange: 30,
 };
 
 let chart = null, candleSeries = null, volSeries = null, chartHost = null;
@@ -1224,6 +1228,7 @@ function goNav(id) {
   else if (id === "whales") state.mobileTab = "whales";
   else if (id === "tracked") state.mobileTab = "wallets";
   else if (id === "hl-smart") state.mobileTab = "hl-smart";
+  else if (id === "chains") state.mobileTab = "chains";
   syncHlHash(id);
   renderAll();
   if (id === "fib") maybeKickFib();
@@ -1261,6 +1266,7 @@ function renderMobileTabs() {
         else if (item.id === "charts") state.nav = "terminal";
         else if (item.id === "watchlist") state.nav = "watchlist";
         else if (item.id === "hl-smart") state.nav = "hl-smart";
+        else if (item.id === "chains") state.nav = "chains";
         else if (item.id === "fib") state.nav = "fib";
         else if (item.id === "whales") state.nav = "whales";
         else if (item.id === "wallets") state.nav = "tracked";
@@ -1304,6 +1310,8 @@ function renderStatus() {
   el.append(h("span", { class: "pill " + (nansenOn ? "live" : "warn"), text: nansenOn ? "Nansen connected" : "Nansen Scan not connected" }));
   const hlAsOf = state.hlSmart?.asOfET;
   el.append(h("span", { class: "pill snap", text: hlAsOf ? "HL stock perps as of " + hlAsOf : (state.hlSmartErr ? "HL stock perps: " + state.hlSmartErr : "Loading HL stock perps…") }));
+  const cvAsOf = state.chainVol?.asOfET;
+  el.append(h("span", { class: "pill snap", text: cvAsOf ? "Chain volume as of " + cvAsOf : (state.chainVolErr ? "Chain volume: " + state.chainVolErr : "Loading chain volume…") }));
   el.append(muteButton());
   const backoffPill = backoffStatusText("pill");
   if (backoffPill) {
@@ -1370,6 +1378,7 @@ function renderWorkspace() {
   else if (view === "whales") ws.append(renderWhales());
   else if (view === "tracked" || view === "wallets") ws.append(renderTracked());
   else if (view === "hl-smart") ws.append(renderHlSmart());
+  else if (view === "chains") ws.append(renderChainVolume());
 
   requestAnimationFrame(() => {
     paintChart();
@@ -3733,12 +3742,20 @@ function syncHlHash(navId) {
   if (navId === "hl-smart") {
     const next = "#hl-smart/" + hlActiveTicker();
     if (location.hash !== next) history.replaceState(null, "", next);
-  } else if ((location.hash || "").indexOf("#hl-smart") === 0) {
+  } else if (navId === "chains") {
+    if (location.hash !== "#chains") history.replaceState(null, "", "#chains");
+  } else if ((location.hash || "").indexOf("#hl-smart") === 0 || (location.hash || "").replace(/^#/, "").split("/")[0] === "chains") {
     history.replaceState(null, "", location.pathname + location.search);
   }
 }
 function applyHash() {
   const raw = (location.hash || "").replace(/^#/, "");
+  const tab = raw.split("/")[0];
+  if (tab === "chains") {
+    state.nav = "chains";
+    state.mobileTab = "chains";
+    return;
+  }
   if (!raw.startsWith("hl-smart")) return;
   state.nav = "hl-smart";
   state.mobileTab = "hl-smart";
@@ -3746,6 +3763,22 @@ function applyHash() {
   if (parts[1]) {
     state.hlTicker = parts[1].toUpperCase();
     saveJson(LS_HL_TICKER, state.hlTicker);
+  }
+}
+async function loadChainVolume() {
+  try {
+    const data = await fetchJson(CHAIN_VOL_JSON, { cacheBust: true });
+    if (!data || !Array.isArray(data.days) || !Array.isArray(data.chains) || !data.volume) {
+      throw new Error("Invalid chain-volume.json");
+    }
+    state.chainVol = data;
+    state.chainVolErr = null;
+    if (state.nav === "chains") renderWorkspace();
+    else renderStatus();
+  } catch (e) {
+    state.chainVolErr = e.message || String(e);
+    if (state.nav === "chains") renderWorkspace();
+    else renderStatus();
   }
 }
 async function loadHlSmart() {
@@ -4016,6 +4049,310 @@ function renderHlSmart() {
   table.append(tb);
   all.append(h("div", { class: "panel-body", style: { overflowX: "auto" } }, table));
   wrap.append(all);
+  return wrap;
+}
+
+
+
+/* ---------- Chain Volume (DefiLlama daily DEX volume) ---------- */
+const CHAIN_COLORS = ["#26c6da", "#4da3ff", "#e8eef5", "#f5a623", "#a78bfa", "#22c55e", "#f43f5e", "#fb923c", "#2dd4bf", "#f472b6", "#94a3b8", "#facc15"];
+const CHAIN_OTHER_COLOR = "#3b4658";
+
+function cvMoney(v) {
+  if (v == null || !isFinite(v)) return "—";
+  const a = Math.abs(v);
+  if (a >= 1e9) return "$" + (v / 1e9).toFixed(2) + "B";
+  if (a >= 1e6) return "$" + (v / 1e6).toFixed(1) + "M";
+  if (a >= 1e3) return "$" + Math.round(v / 1e3) + "K";
+  return "$" + Math.round(v);
+}
+function cvDayLabel(day, short) {
+  const d = new Date(day + "T12:00:00Z");
+  const opts = short
+    ? { month: "short", day: "numeric", timeZone: "UTC" }
+    : { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" };
+  return d.toLocaleDateString("en-US", opts);
+}
+function cvChg(cur, prev) {
+  if (cur == null || prev == null || prev <= 0) return null;
+  return (cur / prev - 1) * 100;
+}
+function cvChgEl(chg) {
+  if (chg == null) return h("span", { class: "mute", text: "—" });
+  const cls = chg > 0.05 ? "up" : (chg < -0.05 ? "down" : "mute");
+  return h("span", { class: cls, text: (chg > 0 ? "+" : "") + chg.toFixed(1) + "%" });
+}
+function cvRows(data, i) {
+  const rows = data.chains.map((c, idx) => {
+    const vals = data.volume[c.id] || [];
+    const v = vals[i] ?? null;
+    const prev = i > 0 ? (vals[i - 1] ?? null) : null;
+    return { id: c.id, name: c.name, note: c.note, hasData: c.hasData, color: CHAIN_COLORS[idx % CHAIN_COLORS.length], v, prev, chg: cvChg(v, prev) };
+  });
+  rows.sort((a, b) => (b.v || 0) - (a.v || 0));
+  return rows;
+}
+function cvChartSvg(data, startIdx, endIdx, selIdx) {
+  const W = 900, H = 240, padL = 48, padR = 8, padT = 10, padB = 22;
+  const n = endIdx - startIdx + 1;
+  const keys = data.chains.map((c) => c.id);
+  const totals = [];
+  for (let i = startIdx; i <= endIdx; i++) totals.push(data.total[i] || 0);
+  const max = Math.max(...totals, 1);
+  const bw = (W - padL - padR) / n;
+  const y = (v) => padT + (H - padT - padB) * (1 - v / max);
+  let bars = "";
+  for (let k = 0; k < n; k++) {
+    const i = startIdx + k;
+    const x = padL + k * bw;
+    let acc = 0;
+    let segs = "";
+    keys.forEach((id, ci) => {
+      const v = data.volume[id][i];
+      if (!v) return;
+      const y1 = y(acc + v), y0 = y(acc);
+      segs += `<rect x="${(x + bw * 0.12).toFixed(1)}" y="${y1.toFixed(1)}" width="${(bw * 0.76).toFixed(1)}" height="${Math.max(y0 - y1, 0.3).toFixed(1)}" fill="${CHAIN_COLORS[ci % CHAIN_COLORS.length]}"/>`;
+      acc += v;
+    });
+    const oth = data.other[i] || 0;
+    if (oth > 0) {
+      const y1 = y(acc + oth), y0 = y(acc);
+      segs += `<rect x="${(x + bw * 0.12).toFixed(1)}" y="${y1.toFixed(1)}" width="${(bw * 0.76).toFixed(1)}" height="${Math.max(y0 - y1, 0.3).toFixed(1)}" fill="${CHAIN_OTHER_COLOR}"/>`;
+    }
+    const sel = i === selIdx;
+    const partial = data.days[i] === data.partialDay;
+    bars += `<g class="cv-bar" data-cv-day="${data.days[i]}" style="cursor:pointer" opacity="${partial ? 0.55 : 1}">
+      <title>${cvDayLabel(data.days[i])}: ${cvMoney(data.total[i])}${partial ? " (partial day)" : ""}</title>
+      <rect x="${x.toFixed(1)}" y="${padT}" width="${bw.toFixed(1)}" height="${H - padT - padB}" fill="${sel ? "rgba(77,163,255,0.16)" : "transparent"}"/>
+      ${segs}
+      ${sel ? `<rect x="${x.toFixed(1)}" y="${padT}" width="${bw.toFixed(1)}" height="${H - padT - padB}" fill="none" stroke="#4da3ff" stroke-width="1.2"/>` : ""}
+    </g>`;
+  }
+  let grid = "";
+  for (let t = 0; t <= 4; t++) {
+    const v = (max * t) / 4;
+    grid += `<line x1="${padL}" x2="${W - padR}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="#232c38" stroke-width="1"/>
+      <text x="${padL - 6}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" fill="#6b7685" font-size="10" font-family="IBM Plex Mono, monospace">${cvMoney(v)}</text>`;
+  }
+  let xl = "";
+  const step = Math.max(1, Math.round(n / 6));
+  for (let k = 0; k < n; k += step) {
+    xl += `<text x="${(padL + k * bw + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#6b7685" font-size="10" font-family="IBM Plex Mono, monospace">${cvDayLabel(data.days[startIdx + k], true)}</text>`;
+  }
+  return `<svg class="chart-svg cv-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Stacked daily DEX volume by chain">${grid}${bars}${xl}</svg>`;
+}
+function pickChainDay(day) {
+  state.chainDay = day;
+  if (state.nav === "chains") renderWorkspace();
+}
+function renderChainVolume() {
+  const wrap = h("div", { class: "stack cv-page", style: { maxWidth: "1280px" } });
+  wrap.append(h("h1", { class: "page-head", text: "Chain Volume" }));
+  wrap.append(h("p", { class: "page-lead", text: "Daily DEX trading volume by chain (BNB Chain, Solana, Robinhood Chain, Elysium and the other big ones), ranked for any day you pick, with each chain's share of all DEX volume and the change from the day before. Data is DefiLlama's free public DEX-volume feed in USD, per UTC day, refreshed hourly (the feed itself only updates daily). It counts spot DEX swaps only, so perps are not included. This is a snapshot, not a live feed." }));
+
+  const data = state.chainVol;
+  const err = state.chainVolErr;
+  if (!data) {
+    wrap.append(h("div", { class: "empty", text: err ? ("Could not load the Chain Volume snapshot. " + err) : "Loading chain volume…" }));
+    return wrap;
+  }
+
+  const days = data.days;
+  const day = state.chainDay && days.includes(state.chainDay) ? state.chainDay : data.latestCompleteDay;
+  const i = days.indexOf(day);
+  const rows = cvRows(data, i);
+  const tot = data.total[i];
+  const ptot = i > 0 ? data.total[i - 1] : null;
+  const topV = Math.max(...rows.map((r) => r.v || 0), 1);
+  const isPartial = day === data.partialDay;
+
+  const panel = h("div", { class: "panel" });
+  panel.append(h("div", { class: "panel-head" },
+    h("h2", { text: cvDayLabel(day) + (isPartial ? " · partial day so far" : "") }),
+    h("span", { class: "pill snap", text: "Snapshot" }),
+    h("span", { class: "panel-updated", text: "SNAPSHOT as of " + (data.asOfET || "—") + " · DefiLlama · UTC days" })
+  ));
+
+  const controls = h("div", { class: "filters cv-controls" });
+  controls.append(h("button", {
+    type: "button", class: "btn sm", "data-cv-step": "-1",
+    disabled: i <= 0 ? true : null,
+    "aria-label": "Previous day",
+    onclick: () => { if (i > 0) pickChainDay(days[i - 1]); },
+  }, "‹ Prev"));
+  const dateWrap = h("div", { class: "filter" },
+    h("label", { for: "cv-date", text: "Day" })
+  );
+  const dateEl = h("input", { type: "date", id: "cv-date", value: day, min: days[0], max: days[days.length - 1] });
+  dateEl.addEventListener("change", () => {
+    if (days.includes(dateEl.value)) pickChainDay(dateEl.value);
+    else toast("No data for that day. Range is " + days[0] + " to " + days[days.length - 1] + ".");
+  });
+  dateWrap.append(dateEl);
+  controls.append(dateWrap);
+  controls.append(h("button", {
+    type: "button", class: "btn sm",
+    disabled: i >= days.length - 1 ? true : null,
+    "aria-label": "Next day",
+    onclick: () => { if (i < days.length - 1) pickChainDay(days[i + 1]); },
+  }, "Next ›"));
+  controls.append(h("button", {
+    type: "button", class: "btn sm primary",
+    onclick: () => pickChainDay(null),
+  }, "Latest complete day"));
+  controls.append(h("span", { class: "panel-updated cv-total", text: cvMoney(tot) + " across all chains" }));
+  panel.append(controls);
+  panel.append(h("div", { class: "panel-note", text: "Ranked by DEX volume for the selected day. Share is the chain's slice of all DEX volume on DefiLlama that day; d/d is versus the previous day. Green is up, red is down." + (isPartial ? " Today's UTC day is still in progress, so its numbers are partial and will look low against full days." : "") }));
+
+  const table = h("table", { class: "data static-rows cv-table" });
+  table.append(h("thead", {}, h("tr", {},
+    h("th", { class: "num", text: "#" }),
+    h("th", { text: "Chain" }),
+    h("th", { class: "num", text: "DEX volume" }),
+    h("th", { class: "num", text: "% share" }),
+    h("th", { class: "num", text: "d/d" })
+  )));
+  const tb = h("tbody");
+  function nameCell(name, color, sub) {
+    const td = h("td", {},
+      h("span", { class: "cv-dot", style: { background: color } }),
+      h("strong", { text: name })
+    );
+    if (sub) td.append(h("div", { class: "sub mute", text: sub }));
+    return td;
+  }
+  rows.forEach((r, n) => {
+    if (!r.hasData) {
+      tb.append(h("tr", {},
+        h("td", { class: "num mute", text: "—" }),
+        nameCell(r.name, r.color, "No data on DefiLlama"),
+        h("td", { class: "num mute", text: "no data" }),
+        h("td", { class: "num mute", text: "—" }),
+        h("td", { class: "num mute", text: "—" })
+      ));
+      return;
+    }
+    if (r.v == null) {
+      tb.append(h("tr", {},
+        h("td", { class: "num mute", text: "—" }),
+        nameCell(r.name, r.color, "No volume reported this day"),
+        h("td", { class: "num mute", text: "—" }),
+        h("td", { class: "num mute", text: "—" }),
+        h("td", { class: "num mute", text: "—" })
+      ));
+      return;
+    }
+    const share = tot ? (r.v / tot) * 100 : null;
+    const volTd = h("td", { class: "num" },
+      h("div", { text: cvMoney(r.v) }),
+      h("div", { class: "cv-bar-track" }, h("div", { class: "cv-bar-fill", style: { width: ((r.v / topV) * 100).toFixed(1) + "%", background: r.color } }))
+    );
+    tb.append(h("tr", { class: n === 0 ? "cv-lead" : "" },
+      h("td", { class: "num mute", text: String(n + 1) }),
+      nameCell(r.name, r.color),
+      volTd,
+      h("td", { class: "num", text: share == null ? "—" : share.toFixed(1) + "%" }),
+      h("td", { class: "num" }, cvChgEl(r.chg))
+    ));
+  });
+  const oth = data.other[i];
+  const othPrev = i > 0 ? data.other[i - 1] : null;
+  tb.append(h("tr", {},
+    h("td", { class: "num mute", text: "·" }),
+    nameCell("All other chains", CHAIN_OTHER_COLOR),
+    h("td", { class: "num", text: cvMoney(oth) }),
+    h("td", { class: "num", text: tot ? ((oth / tot) * 100).toFixed(1) + "%" : "—" }),
+    h("td", { class: "num" }, cvChgEl(cvChg(oth, othPrev)))
+  ));
+  tb.append(h("tr", {},
+    h("td"),
+    h("td", {}, h("strong", { text: "All chains" })),
+    h("td", { class: "num" }, h("strong", { text: cvMoney(tot) })),
+    h("td", { class: "num", text: "100%" }),
+    h("td", { class: "num" }, cvChgEl(cvChg(tot, ptot)))
+  ));
+  table.append(tb);
+  panel.append(h("div", { class: "panel-body" }, h("div", { class: "cv-table-wrap" }, table)));
+  wrap.append(panel);
+
+  const range = Math.min(state.chainRange, days.length);
+  const startIdx = days.length - range;
+  const chartPanel = h("div", { class: "panel" });
+  const rangeBtns = h("span", { class: "cv-range" });
+  for (const r of [30, 60, 90].filter((r) => r <= days.length)) {
+    rangeBtns.append(h("button", {
+      type: "button",
+      class: "btn sm" + (state.chainRange === r ? " primary" : ""),
+      onclick: () => { state.chainRange = r; if (state.nav === "chains") renderWorkspace(); },
+    }, r + "d"));
+  }
+  chartPanel.append(h("div", { class: "panel-head" },
+    h("h2", { text: "Daily volume by chain" }),
+    h("span", { class: "panel-updated", text: "click a bar to pick that day" }),
+    rangeBtns
+  ));
+  const chartBox = h("div", { class: "chart-wrap cv-chart" });
+  chartBox.innerHTML = cvChartSvg(data, startIdx, days.length - 1, i);
+  chartBox.querySelectorAll("[data-cv-day]").forEach((el) => {
+    el.addEventListener("click", () => pickChainDay(el.getAttribute("data-cv-day")));
+  });
+  chartPanel.append(chartBox);
+  const legend = h("div", { class: "chart-legend" });
+  data.chains.forEach((c, ci) => {
+    legend.append(h("span", {}, h("i", { class: "cv-dot", style: { background: CHAIN_COLORS[ci % CHAIN_COLORS.length] } }), " " + c.name));
+  });
+  legend.append(h("span", {}, h("i", { class: "cv-dot", style: { background: CHAIN_OTHER_COLOR } }), " Other chains"));
+  chartPanel.append(legend);
+  wrap.append(chartPanel);
+
+  const dayPanel = h("div", { class: "panel" });
+  dayPanel.append(h("div", { class: "panel-head" },
+    h("h2", { text: "Pick a day" }),
+    h("span", { class: "panel-updated", text: "last " + range + " days · click a row" })
+  ));
+  const dayTable = h("table", { class: "data static-rows" });
+  dayTable.append(h("thead", {}, h("tr", {},
+    h("th", { text: "Day (UTC)" }),
+    h("th", { class: "num", text: "All chains" }),
+    h("th", { text: "#1 chain" }),
+    h("th", { class: "num", text: "#1 volume" }),
+    h("th", { class: "num", text: "#1 share" }),
+    h("th", { class: "num", text: "Total d/d" })
+  )));
+  const dayTb = h("tbody");
+  for (let k = days.length - 1; k >= startIdx; k--) {
+    const rr = cvRows(data, k)[0];
+    const d = days[k];
+    const tr = h("tr", {
+      class: d === day ? "hl-row-active" : "",
+      style: { cursor: "pointer" },
+      onclick: () => pickChainDay(d),
+    });
+    const dayTd = h("td", { text: cvDayLabel(d) });
+    if (d === data.partialDay) dayTd.append(" ", h("span", { class: "chip partial", text: "partial" }));
+    tr.append(
+      dayTd,
+      h("td", { class: "num", text: cvMoney(data.total[k]) }),
+      h("td", { text: rr.name }),
+      h("td", { class: "num", text: cvMoney(rr.v) }),
+      h("td", { class: "num", text: data.total[k] ? ((rr.v / data.total[k]) * 100).toFixed(1) + "%" : "—" }),
+      h("td", { class: "num" }, cvChgEl(cvChg(data.total[k], k > 0 ? data.total[k - 1] : null)))
+    );
+    dayTb.append(tr);
+  }
+  dayTable.append(dayTb);
+  dayPanel.append(h("div", { class: "panel-body cv-days" }, h("div", { class: "cv-table-wrap" }, dayTable)));
+  wrap.append(dayPanel);
+
+  const notes = h("ul", { class: "cv-notes" });
+  for (const c of data.chains.filter((c) => c.note)) {
+    notes.append(h("li", {}, h("strong", { text: c.name + ":" }), " " + c.note));
+  }
+  if (data.perps && data.perps.note) {
+    notes.append(h("li", {}, h("strong", { text: "Perps:" }), " " + data.perps.note));
+  }
+  wrap.append(h("div", { class: "panel" }, h("div", { class: "panel-body" }, notes)));
+  if (data.disclaimer) wrap.append(h("p", { class: "page-lead", text: data.disclaimer }));
   return wrap;
 }
 
@@ -4415,6 +4752,7 @@ function startPollers() {
   every(() => { if (state.listTab === "boosted") loadBoosts(); }, INTERVAL.boosts);
   every(loadSmartMoney, INTERVAL.smartMoney);
   every(loadHlSmart, INTERVAL.smartMoney);
+  every(loadChainVolume, INTERVAL.smartMoney);
   every(loadWatchlist, INTERVAL.watchlist);
   every(() => { if (chartVisible()) loadCandles(tokenAbort?.signal); }, INTERVAL.candles);
   every(() => { if (chartVisible()) loadTrades(tokenAbort?.signal); }, INTERVAL.trades);
@@ -4424,7 +4762,7 @@ function init() {
   applyHash();
   renderAll();
   Promise.all([
-    loadMajors(), loadSmartMoney(), loadHlSmart(), loadTrendingCycle(), loadWatchlist(),
+    loadMajors(), loadSmartMoney(), loadHlSmart(), loadChainVolume(), loadTrendingCycle(), loadWatchlist(),
   ]).then(() => {
     if (state.selected) {
       if (tokenAbort) tokenAbort.abort();
@@ -4442,6 +4780,8 @@ function init() {
     if (!document.hidden) {
       loadMajors();
       loadTrendingCycle();
+      loadChainVolume();
+      loadHlSmart();
       if (state.selected) {
         loadCandles(tokenAbort?.signal);
         loadTrades(tokenAbort?.signal);
