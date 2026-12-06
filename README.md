@@ -167,7 +167,21 @@ Rebuild without publishing:
 python3 /workspace/smart-money-terminal/tools/build-hl-smart.py
 ```
 
+## Smart cluster alerts (hourly routine)
+
+[`tools/smart_cluster_alert.py`](tools/smart_cluster_alert.py) reads the latest capture's `inflow-api.json` and alerts when 4 or more non-bot wallets net-buy at least $500 of a token in the 1h window, the market cap is $30k–$1M, liquidity is at least $15k, the token is 96 hours old or less, net flow is positive, buys are at least equal to sells, and the top 10 holders own 40% or less. It keeps a 6-hour cooldown per token and a cap of 3 alerts per America/New_York day in `data/smart-cluster-state.json` (runtime only; not committed). Quiet hours are midnight–8:00 AM ET. This is an early-entry signal, not a hold.
+
+Run it as its own step after the hourly GMGN capture is written, not from `push-snapshot.sh` or `publish.sh`:
+
+```bash
+cd /workspace/smart-money-terminal
+python3 tools/smart_cluster_alert.py
+```
+
+`--dry-run` evaluates without writing state. `--replay` walks historical `captures/` with in-memory state and prints a per-day summary. On a hit the script prints a ready-to-send chat message to stdout; if nothing qualifies it prints exactly `NO_ALERTS`.
+
 ## Local preview
+
 
 
 ```bash
