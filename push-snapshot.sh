@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Merge new GMGN wallets, refresh the Hyperliquid stock-perp snapshot, then commit
 # data/smart-money.json, data/smart-wallets.json, data/hl-smart.json,
-# data/chain-volume.json and (when changed) data/gmgn-top-wallets.json and push
+# data/chain-volume.json, data/big-buys.json (when present) and (when changed) data/gmgn-top-wallets.json and push
 # to main using $GH_TOKEN (never stored in .git/config).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -47,6 +47,11 @@ else
     FILES="$FILES data/chain-volume.json"
   fi
 fi
+# Big Buys list (tools/big_buy_alert.py). Committed so it survives box resets;
+# entries are never pruned automatically. Only staged when it parses.
+if [ -f data/big-buys.json ] && python3 -c "import json;assert isinstance(json.load(open('data/big-buys.json')).get('buys'), list)"; then
+  FILES="$FILES data/big-buys.json"
+fi
 AS_OF=$(python3 - <<'PYASOF'
 import json
 from pathlib import Path
@@ -71,6 +76,6 @@ git add $FILES
 if git diff --cached --quiet; then echo "No changes to data files"; exit 0; fi
 git commit -q -m "Refresh Terminal snapshots (as of ${AS_OF})"
 AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" pull -q --rebase origin main
+git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" pull -q --rebase --autostash origin main
 git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" push -q origin HEAD:main
 echo "Pushed snapshot as of ${AS_OF}"

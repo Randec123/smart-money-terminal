@@ -180,6 +180,21 @@ python3 tools/smart_cluster_alert.py
 
 `--dry-run` evaluates without writing state. `--replay` walks historical `captures/` with in-memory state and prints a per-day summary. On a hit the script prints a ready-to-send chat message to stdout; if nothing qualifies it prints exactly `NO_ALERTS`.
 
+## Big Buys (single-wallet $1k+ alert and tab)
+
+[`tools/big_buy_alert.py`](tools/big_buy_alert.py) reads the newest capture's `inflow-api.json` (GMGN 1h Smart Inflow) and, when present, `inflow-api-24h.json` (the overnight board, captured once at the 8 AM run). A wallet counts when its gross USD bought in the window, `(amount_total + net_inflow) / 2`, is at least $1,000, it is still net long (net inflow at least half of that), the token is under a $1M market cap, and the wallet is not tagged sandwich_bot, wash_trader, arbitrager or any bot/sniper/bundler tag. Dedupe is by wallet + token inside the board window, so only extra USD beyond what is already listed can re-list. New buys are appended to `data/big-buys.json` (committed, never pruned automatically) and shown on the **Big Buys** tab (`#bigbuys`).
+
+```bash
+python3 tools/big_buy_alert.py            # prints one message or exactly NO_ALERTS; quiet 12-8 AM ET
+python3 tools/big_buy_alert.py --dry-run  # nothing written
+python3 tools/big_buy_alert.py --push     # also commit + push data/big-buys.json (needs GH_TOKEN)
+python3 tools/big_buy_alert.py --replay   # backtest over captures/
+python3 tools/big_buy_alert.py --remove <mint|wallet>   # only when asked
+python3 tools/big_buy_alert.py --clear                  # only when asked
+```
+
+`push-snapshot.sh` also stages `data/big-buys.json` when it parses, so run the alert step before it.
+
 ## Local preview
 
 
@@ -192,7 +207,7 @@ python3 -m http.server 8080
 
 ## Layout
 
-- **Desktop:** dark terminal chrome, left sidebar (Live Alerts, Terminal, Early Runner, Accumulation, Flow, Watchlist, HL Stock Perps, KOL Signals, Nansen Scan, Fib Pullback, Custom Alerts, Whale Flow, Tracked Wallets), majors ticker, then the workspace. Terminal is a three-column layout: token list, chart + setup cards, trades.
+- **Desktop:** dark terminal chrome, left sidebar (Live Alerts, Big Buys, Terminal, Early Runner, Accumulation, Flow, Watchlist, HL Stock Perps, KOL Signals, Nansen Scan, Fib Pullback, Custom Alerts, Whale Flow, Tracked Wallets), majors ticker, then the workspace. Terminal is a three-column layout: token list, chart + setup cards, trades.
 - **Phone (max-width 768px):** single column, bottom tab bar — Trending, Early, Mag7, Pillars, Alerts, Accum., Charts, Watch, HL, Fib, Whales, Wallets. Token cards expand to show insider / top-10 / sniper (on the snapshot list), copy CA, and links.
 
 ## Disclaimer

@@ -7,6 +7,7 @@ const CG = "https://api.coingecko.com/api/v3";
 const SMART_JSON = "data/smart-money.json";
 const HL_SMART_JSON = "data/hl-smart.json";
 const CHAIN_VOL_JSON = "data/chain-volume.json";
+const BIG_BUYS_JSON = "data/big-buys.json";
 const LS_HL_TICKER = "smt-hl-ticker-v1";
 const CANDLE_UP = "#26c6da";
 const CANDLE_DOWN = "#e8eef5";
@@ -37,6 +38,7 @@ const MAJORS_SPEC = [
 
 const NAV = [
   { id: "alerts", label: "Live Alerts", kind: "snap" },
+  { id: "bigbuys", label: "Big Buys", kind: "snap" },
   { id: "terminal", label: "Terminal", kind: "live" },
   { id: "chains", label: "Chain Volume", kind: "snap" },
   { id: "early", label: "Early Runner", kind: "live" },
@@ -56,6 +58,7 @@ const MOBILE_TABS = [
   { id: "trending", label: "Trending" },
   { id: "early", label: "Early" },
   { id: "alerts", label: "Alerts" },
+  { id: "bigbuys", label: "Big Buys" },
   { id: "accumulation", label: "Accum." },
   { id: "charts", label: "Charts" },
   { id: "watchlist", label: "Watch" },
@@ -114,6 +117,7 @@ const state = {
   hlSmart: null, hlSmartAt: null, hlSmartErr: null,
   hlTicker: loadJson(LS_HL_TICKER, "AAPL"),
   hlTf: "1d",
+  bigBuys: null, bigBuysErr: null, bigBuysAt: null,
   chainVol: null, chainVolErr: null, chainDay: null, chainRange: 30,
 };
 
@@ -1229,6 +1233,7 @@ function goNav(id) {
   else if (id === "tracked") state.mobileTab = "wallets";
   else if (id === "hl-smart") state.mobileTab = "hl-smart";
   else if (id === "chains") state.mobileTab = "chains";
+  else if (id === "bigbuys") state.mobileTab = "bigbuys";
   syncHlHash(id);
   renderAll();
   if (id === "fib") maybeKickFib();
@@ -1267,6 +1272,7 @@ function renderMobileTabs() {
         else if (item.id === "watchlist") state.nav = "watchlist";
         else if (item.id === "hl-smart") state.nav = "hl-smart";
         else if (item.id === "chains") state.nav = "chains";
+        else if (item.id === "bigbuys") state.nav = "bigbuys";
         else if (item.id === "fib") state.nav = "fib";
         else if (item.id === "whales") state.nav = "whales";
         else if (item.id === "wallets") state.nav = "tracked";
@@ -1379,6 +1385,7 @@ function renderWorkspace() {
   else if (view === "tracked" || view === "wallets") ws.append(renderTracked());
   else if (view === "hl-smart") ws.append(renderHlSmart());
   else if (view === "chains") ws.append(renderChainVolume());
+  else if (view === "bigbuys") ws.append(renderBigBuys());
 
   requestAnimationFrame(() => {
     paintChart();
@@ -3744,7 +3751,9 @@ function syncHlHash(navId) {
     if (location.hash !== next) history.replaceState(null, "", next);
   } else if (navId === "chains") {
     if (location.hash !== "#chains") history.replaceState(null, "", "#chains");
-  } else if ((location.hash || "").indexOf("#hl-smart") === 0 || (location.hash || "").replace(/^#/, "").split("/")[0] === "chains") {
+  } else if (navId === "bigbuys") {
+    if (location.hash !== "#bigbuys") history.replaceState(null, "", "#bigbuys");
+  } else if ((location.hash || "").indexOf("#hl-smart") === 0 || ["chains", "bigbuys"].includes((location.hash || "").replace(/^#/, "").split("/")[0])) {
     history.replaceState(null, "", location.pathname + location.search);
   }
 }
@@ -3756,6 +3765,11 @@ function applyHash() {
     state.mobileTab = "chains";
     return;
   }
+  if (tab === "bigbuys") {
+    state.nav = "bigbuys";
+    state.mobileTab = "bigbuys";
+    return;
+  }
   if (!raw.startsWith("hl-smart")) return;
   state.nav = "hl-smart";
   state.mobileTab = "hl-smart";
@@ -3764,6 +3778,67 @@ function applyHash() {
     state.hlTicker = parts[1].toUpperCase();
     saveJson(LS_HL_TICKER, state.hlTicker);
   }
+}
+async function loadBigBuys() {
+  try {
+    const data = await fetchJson(BIG_BUYS_JSON, { cacheBust: true });
+    if (!data || !Array.isArray(data.buys)) throw new Error("Invalid big-buys.json");
+    state.bigBuys = data;
+    state.bigBuysAt = new Date();
+    state.bigBuysErr = null;
+  } catch (e) {
+    state.bigBuysErr = e.message || String(e);
+  }
+  if (state.nav === "bigbuys") renderWorkspace();
+}
+function renderBigBuys() {
+  const wrap = h("div", { class: "stack", style: { maxWidth: "1280px" } });
+  wrap.append(h("h1", { class: "page-head", text: "Big Buys" }));
+  wrap.append(h("p", { class: "page-lead", text: "Single smart wallets that bought $1,000 or more of a Solana token under a $1M market cap, from the GMGN Smart Inflow board (1h window while the hourly capture runs, 24h board for overnight rows). Amount is the wallet's gross USD bought in that window and it was still net long at capture. Bot, sniper, bundler and arbitrage wallets are skipped. Rows stay here until you ask for them to be cleared. This is a snapshot, not a live feed, and market cap now is as of detection." }));
+  const data = state.bigBuys;
+  if (!data) {
+    wrap.append(h("div", { class: "empty", text: state.bigBuysErr ? ("Could not load the Big Buys list. " + state.bigBuysErr) : "Loading big buys…" }));
+    return wrap;
+  }
+  const rows = data.buys.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  const panel = h("div", { class: "panel" });
+  panel.append(h("div", { class: "panel-head" },
+    h("h2", { text: rows.length + " big buy" + (rows.length === 1 ? "" : "s") + ", newest first" }),
+    h("span", { class: "pill snap", text: "Snapshot" }),
+    h("span", { class: "panel-updated", text: "SNAPSHOT as of " + (data.updatedET || "—") })));
+  if (!rows.length) {
+    panel.append(h("div", { class: "panel-body" }, h("div", { class: "empty", text: "No big buys listed. The scan adds a row when one wallet buys $1,000 or more." })));
+    wrap.append(panel);
+    return wrap;
+  }
+  const table = h("table", { class: "data" });
+  table.append(h("thead", {}, h("tr", {},
+    h("th", { text: "Time (ET)" }), h("th", { text: "Token" }), h("th", { class: "num", text: "Bought" }),
+    h("th", { text: "Wallet" }), h("th", { class: "num", text: "MC at buy" }), h("th", { class: "num", text: "MC at detect" }), h("th", { text: "Links" }))));
+  const tb = h("tbody");
+  for (const b of rows) {
+    const tokCell = h("td", {},
+      h("div", {}, h("strong", { text: b.symbol || b.name || "?" }), b.overnight ? h("span", { class: "pill snap", style: { marginLeft: "6px" }, text: "Overnight" }) : null),
+      h("div", { class: "sub", text: b.name || "" }),
+      h("button", { type: "button", class: "mono sub", title: "Copy mint", style: { background: "none", border: "0", padding: "0", color: "inherit", cursor: "pointer" }, onclick: () => copyText(b.mint), text: shortCa(b.mint) }));
+    tb.append(h("tr", {},
+      h("td", { class: "sub", text: b.timeET || "—" }),
+      tokCell,
+      h("td", { class: "num" }, h("strong", { text: formatUsd(b.usd) })),
+      h("td", {}, h("a", { class: "mono", href: "https://gmgn.ai/sol/address/" + b.wallet, target: "_blank", rel: "noreferrer", text: b.walletShort || shortCa(b.wallet) }),
+        h("div", { class: "sub", text: (b.tags || []).join(", ") })),
+      h("td", { class: "num", text: formatUsd(b.mcAtBuy, "size") }),
+      h("td", { class: "num", text: formatUsd(b.mcNow, "size") }),
+      h("td", {},
+        h("a", { class: "btn sm", href: "https://gmgn.ai/sol/token/" + b.mint, target: "_blank", rel: "noreferrer" }, "GMGN"),
+        " ",
+        h("a", { class: "btn sm", href: "https://dexscreener.com/solana/" + b.mint, target: "_blank", rel: "noreferrer" }, "DexScreener"))
+    ));
+  }
+  table.append(tb);
+  panel.append(h("div", { class: "panel-body", style: { overflowX: "auto" } }, table));
+  wrap.append(panel);
+  return wrap;
 }
 async function loadChainVolume() {
   try {
@@ -4753,6 +4828,7 @@ function startPollers() {
   every(loadSmartMoney, INTERVAL.smartMoney);
   every(loadHlSmart, INTERVAL.smartMoney);
   every(loadChainVolume, INTERVAL.smartMoney);
+  every(loadBigBuys, INTERVAL.smartMoney);
   every(loadWatchlist, INTERVAL.watchlist);
   every(() => { if (chartVisible()) loadCandles(tokenAbort?.signal); }, INTERVAL.candles);
   every(() => { if (chartVisible()) loadTrades(tokenAbort?.signal); }, INTERVAL.trades);
@@ -4762,7 +4838,7 @@ function init() {
   applyHash();
   renderAll();
   Promise.all([
-    loadMajors(), loadSmartMoney(), loadHlSmart(), loadChainVolume(), loadTrendingCycle(), loadWatchlist(),
+    loadMajors(), loadSmartMoney(), loadHlSmart(), loadChainVolume(), loadBigBuys(), loadTrendingCycle(), loadWatchlist(),
   ]).then(() => {
     if (state.selected) {
       if (tokenAbort) tokenAbort.abort();
@@ -4781,6 +4857,7 @@ function init() {
       loadMajors();
       loadTrendingCycle();
       loadChainVolume();
+      loadBigBuys();
       loadHlSmart();
       if (state.selected) {
         loadCandles(tokenAbort?.signal);
