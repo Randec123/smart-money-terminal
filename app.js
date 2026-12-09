@@ -3077,7 +3077,7 @@ function whaleBody() {
     return box;
   }
   if (isMobile()) {
-    for (const r of rows.slice(0, 120)) box.append(whaleCard(r, repeat.get(r.wallet)));
+    for (const r of rows.slice(0, 500)) box.append(whaleCard(r, repeat.get(r.wallet)));
     return box;
   }
   const table = h("table", { class: "data" });
@@ -3086,7 +3086,7 @@ function whaleBody() {
     h("th", { class: "num", text: "Size" }), h("th", { text: "Wallet" }), h("th", { text: "Links" })
   )));
   const tb = h("tbody");
-  for (const r of rows.slice(0, 200)) {
+  for (const r of rows.slice(0, 500)) {
     const s = repeat.get(r.wallet);
     const isRepeat = s && (s.buys >= 2 || s.tokens.size >= 2);
     tb.append(h("tr", {},
