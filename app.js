@@ -298,6 +298,23 @@ function subNum(n) {
   const map = ["₀","₁","₂","₃","₄","₅","₆","₇","₈","₉"];
   return String(n).split("").map((ch) => map[Number(ch)] ?? ch).join("");
 }
+// Right-side big number in token rows: market cap (else FDV), else price.
+function rowCapParts(obj) {
+  const cap = capParts(obj);
+  if (cap.value != null && cap.value > 0) {
+    return { text: formatUsd(cap.value, "size"), kind: cap.kind || "MC" };
+  }
+  return { text: formatUsd(obj?.price), kind: null };
+}
+function rowCapDisplay(obj) {
+  const r = rowCapParts(obj);
+  if (!r.kind) return h("div", { class: "mono row-cap", text: r.text });
+  return h("div", { class: "mono row-cap" }, r.text, h("span", { class: "row-cap-kind", text: " " + r.kind }));
+}
+// Left-side inline slot next to the ticker: price (the cap now sits on the right).
+function priceInline(obj) {
+  return h("span", { class: "cap-inline mono price-inline" }, "· ", h("span", { class: "cap-val", text: formatUsd(obj?.price) }));
+}
 function formatUsd(n, kind) {
   if (n == null || !Number.isFinite(n)) return "—";
   const sign = n < 0 ? "−" : "";
@@ -1532,7 +1549,7 @@ function coinRow(coin, { tab }) {
   });
   const name = h("div", { class: "name-row" },
     h("span", { class: "sym accent", text: coin.symbol || "—" }),
-    capInline(coin),
+    priceInline(coin),
     h("span", { class: "chip", text: coin.chainLabel || "" })
   );
   if (isDuplicateTicker(coin) || tab === "smart") name.append(h("span", { class: "chip", text: shortCa(coin.address) }));
@@ -1540,7 +1557,7 @@ function coinRow(coin, { tab }) {
   row.append(
     h("div", {}, name, h("div", { class: "sub", text: sub })),
     h("div", { class: "right" },
-      h("div", { class: "mono", text: formatUsd(coin.price) }),
+      rowCapDisplay(coin),
       h("div", { class: "mono " + pctClass(chg), text: formatPct(chg) })
     )
   );
@@ -1561,11 +1578,11 @@ function tokenCard(coin) {
       ),
       h("div", { class: "sub" },
         (coin.name || coin.symbol || "—") + " ",
-        capInline(coin)
+        priceInline(coin)
       )
     ),
     h("div", { class: "right" },
-      h("div", { class: "mono", text: formatUsd(coin.price) }),
+      rowCapDisplay(coin),
       h("div", { class: "mono " + pctClass(chg), text: formatPct(chg) })
     )
   ));
