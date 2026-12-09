@@ -8,6 +8,7 @@ const SMART_JSON = "data/smart-money.json";
 const HL_SMART_JSON = "data/hl-smart.json";
 const CHAIN_VOL_JSON = "data/chain-volume.json";
 const BIG_BUYS_JSON = "data/big-buys.json";
+const LS_BIG_BUYS = "smt-big-buys-v1";
 const LS_HL_TICKER = "smt-hl-ticker-v1";
 const CANDLE_UP = "#26c6da";
 const CANDLE_DOWN = "#e8eef5";
@@ -542,6 +543,13 @@ function formatET(date, withSeconds) {
   const opts = { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true };
   if (withSeconds) opts.second = "2-digit";
   return new Intl.DateTimeFormat("en-US", opts).format(d) + " ET";
+}
+function formatEtDayClock(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return "—";
+  const day = (x) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }).format(x);
+  const clock = formatEtClock(d);
+  return day(d) === day(new Date()) ? clock : day(d) + ", " + clock;
 }
 function formatEtClock(date) {
   const d = date instanceof Date ? date : new Date(date);
@@ -2789,8 +2797,11 @@ const WHALE_POOL_EVERY = 30000;     // one pool every 30s while Whale Flow is op
 const WHALE_POOL_IDLE = 60000;      // one pool every 60s in the background
 const WHALE_GLOBAL_EVERY = 120000;  // all-chain trending list refresh
 const WHALE_MAX_POOLS = 10;
-const WHALE_KEEP = 250;
-const WHALE_WINDOW_MS = 60 * 60 * 1000;
+const WHALE_KEEP = 1000;
+// Whale trades are kept for 24 hours (was 60 minutes) and saved in this browser,
+// so they no longer vanish an hour later or when the page is reloaded.
+const WHALE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const LS_WHALE_TRADES = "smt-whale-trades-v1";
 const EXPLORER = {
   solana: "https://solscan.io/account/",
   eth: "https://etherscan.io/address/",
@@ -2808,11 +2819,35 @@ const whale = {
   threshold: Number(savedWhale.threshold) > 0 ? Number(savedWhale.threshold) : 1000,
   scope: savedWhale.scope === "all" ? "all" : "solana",
   side: ["all", "buy", "sell"].includes(savedWhale.side) ? savedWhale.side : "buy",
-  trades: new Map(),
+  trades: loadWhaleTrades(),
   globalPools: [], globalAt: null, globalErr: null,
   cursor: 0, at: null, err: null, lastPool: null, scanned: new Set(),
 };
 function saveWhale() { saveJson(LS_WHALE, { threshold: whale.threshold, scope: whale.scope, side: whale.side }); }
+function whaleTimeMs(r) {
+  const t = new Date(r && r.t).getTime();
+  return Number.isFinite(t) ? t : 0;
+}
+function loadWhaleTrades() {
+  const saved = loadJson(LS_WHALE_TRADES, []);
+  const cutoff = Date.now() - WHALE_WINDOW_MS;
+  const rows = (Array.isArray(saved) ? saved : [])
+    .filter((r) => r && typeof r.key === "string" && whaleTimeMs(r) >= cutoff)
+    .sort((a, b) => whaleTimeMs(b) - whaleTimeMs(a))
+    .slice(0, WHALE_KEEP);
+  return new Map(rows.map((r) => [r.key, r]));
+}
+function saveWhaleTrades() {
+  saveJson(LS_WHALE_TRADES, [...whale.trades.values()]);
+}
+// Shown rows: inside the 24h window and at/above the chosen min size (or a tracked
+// smart wallet on a young pool at $150+). Changing the min size only hides rows;
+// it never deletes them, so lowering it again brings them back.
+function whaleVisible(r) {
+  if (whaleTimeMs(r) < Date.now() - WHALE_WINDOW_MS) return false;
+  const usd = Number(r.usd);
+  return usd >= whale.threshold || (!!r.smart && usd >= 150);
+}
 
 function mergePoolLists(lists) {
   const best = new Map();
@@ -2902,13 +2937,14 @@ async function whaleTick() {
 }
 function pruneWhales() {
   const cutoff = Date.now() - WHALE_WINDOW_MS;
-  const rows = [...whale.trades.values()].filter((r) => new Date(r.t).getTime() >= cutoff && (r.usd >= whale.threshold || (r.smart && r.usd >= 150)));
-  rows.sort((a, b) => new Date(b.t) - new Date(a.t));
+  const rows = [...whale.trades.values()].filter((r) => whaleTimeMs(r) >= cutoff);
+  rows.sort((a, b) => whaleTimeMs(b) - whaleTimeMs(a));
   whale.trades = new Map(rows.slice(0, WHALE_KEEP).map((r) => [r.key, r]));
+  saveWhaleTrades();
 }
 function whaleRepeatStats() {
   const m = new Map();
-  for (const r of whale.trades.values()) {
+  for (const r of [...whale.trades.values()].filter(whaleVisible)) {
     if (r.side !== "buy" || !r.wallet) continue;
     const s = m.get(r.wallet) || { buys: 0, tokens: new Set(), usd: 0 };
     s.buys += 1; s.tokens.add(r.address); s.usd += r.usd;
@@ -2962,13 +2998,12 @@ function renderWhales() {
     h("div", { class: "panel-body", id: "whale-body" }, whaleBody())
   );
   wrap.append(panel);
-  wrap.append(h("p", { class: "page-lead", text: "Refresh: one trending pool is checked every 30 seconds in rotation while this tab is open (every 60 seconds in the background), across the top " + WHALE_MAX_POOLS + " pools, so each pool about every 5 minutes while this tab is open (about 10 minutes in the background). GeckoTerminal's free API allows only a few calls per minute, so this is deliberately gentle. Trades from the last 60 minutes are kept. Polling pauses when this browser tab is hidden and backs off on rate limits. Your size, side and chain settings are saved in this browser." }));
+  wrap.append(h("p", { class: "page-lead", text: "Refresh: one trending pool is checked every 30 seconds in rotation while this tab is open (every 60 seconds in the background), across the top " + WHALE_MAX_POOLS + " pools, so each pool about every 5 minutes while this tab is open (about 10 minutes in the background). GeckoTerminal's free API allows only a few calls per minute, so this is deliberately gentle. Trades are kept for 24 hours and saved in this browser, so they stay on the list after a reload. Polling pauses when this browser tab is hidden and backs off on rate limits. Your size, side and chain settings are saved in this browser." }));
   return wrap;
 }
 function setWhaleThreshold(v) {
   whale.threshold = v;
   saveWhale();
-  pruneWhales();
   renderWorkspace();
 }
 function setWhaleScope(v) {
@@ -2999,12 +3034,13 @@ function refreshWhaleBody() {
 }
 function whaleBody() {
   const repeat = whaleRepeatStats();
-  const rows = [...whale.trades.values()].filter((r) => whale.side === "all" || r.side === whale.side);
+  const rows = [...whale.trades.values()].filter(whaleVisible).filter((r) => whale.side === "all" || r.side === whale.side)
+    .sort((a, b) => whaleTimeMs(b) - whaleTimeMs(a));
   requestCaps(rows);
   const box = h("div");
   const repeats = [...repeat.entries()].filter(([, s]) => s.buys >= 2 || s.tokens.size >= 2).sort((a, b) => b[1].usd - a[1].usd);
   if (repeats.length) {
-    const rp = h("div", { class: "panel-note" }, h("strong", { text: "Repeat whales (2+ large buys or 2+ tokens, last 60 min): " }));
+    const rp = h("div", { class: "panel-note" }, h("strong", { text: "Repeat whales (2+ large buys or 2+ tokens, last 24h): " }));
     repeats.slice(0, 8).forEach(([w, s], i) => {
       if (i) rp.append(" · ");
       rp.append(h("span", { class: "mono", text: shortCa(w) }), " " + s.buys + " buys / " + s.tokens.size + " token" + (s.tokens.size === 1 ? "" : "s") + " " + formatUsd(s.usd, "size"));
@@ -3029,7 +3065,7 @@ function whaleBody() {
     const s = repeat.get(r.wallet);
     const isRepeat = s && (s.buys >= 2 || s.tokens.size >= 2);
     tb.append(h("tr", {},
-      h("td", { class: "mono", text: formatEtClock(r.t) }),
+      h("td", { class: "mono", text: formatEtDayClock(r.t) }),
       h("td", {}, h("a", { href: "#", text: r.symbol, onclick: (e) => { e.preventDefault(); openWhaleToken(r); } }), " ", capInline(r)),
       h("td", { text: r.chainLabel }),
       h("td", { class: r.side === "buy" ? "side-buy" : "side-sell", text: r.side === "buy" ? "Buy" : "Sell" }),
@@ -3066,7 +3102,7 @@ function whaleCard(r, s) {
           isRepeat ? h("span", { class: "chip whale", text: "repeat ×" + s.buys }) : null,
           r.smart ? h("span", { class: "chip tracked", text: (r.smart.top ? "smart · top-15" : "smart") }) : (tracked.byFull.has(r.wallet) ? h("span", { class: "chip tracked", text: tracked.byFull.get(r.wallet).top ? "top-15 profitable" : "tracked" }) : null)
         ),
-        h("div", { class: "sub" }, formatEtClock(r.t) + " · ", walletLink(r))
+        h("div", { class: "sub" }, formatEtDayClock(r.t) + " · ", walletLink(r))
       ),
       h("div", { class: "right" }, h("div", { class: "mono", style: { fontSize: "15px", fontWeight: "600" }, text: formatUsd(r.usd, "size") }))
     ),
@@ -3779,14 +3815,51 @@ function applyHash() {
     saveJson(LS_HL_TICKER, state.hlTicker);
   }
 }
+function bigBuyKey(b) {
+  return [b.wallet || "", b.mint || "", b.ts || 0].join("|");
+}
+function bigBuyRemovedMatch(b, removed) {
+  // Entries Randec cleared are recorded in the file's "removed" list (same wallet+token+ts).
+  const key = bigBuyKey(b);
+  return removed.some((k) => k && bigBuyKey(k) === key);
+}
+// Keep every big buy this browser has seen. The list only shrinks when Randec
+// clears entries (they are then in the file's "removed" list). A failed fetch or an
+// older cached copy from the CDN (GitHub Pages caches ~10 min) cannot drop rows.
+function mergeBigBuys(prev, next) {
+  if (!prev || !Array.isArray(prev.buys)) return next;
+  const removed = Array.isArray(next.removed) ? next.removed : [];
+  const byKey = new Map();
+  for (const b of next.buys) if (b) byKey.set(bigBuyKey(b), b);
+  for (const b of prev.buys) {
+    if (!b || byKey.has(bigBuyKey(b))) continue;
+    if (bigBuyRemovedMatch(b, removed)) continue;
+    byKey.set(bigBuyKey(b), b);
+  }
+  const tNext = Date.parse(next.updatedISO || "") || 0;
+  const tPrev = Date.parse(prev.updatedISO || "") || 0;
+  const newer = tPrev > tNext ? prev : next;
+  return Object.assign({}, next, {
+    buys: [...byKey.values()].sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0)),
+    removed,
+    updatedISO: newer.updatedISO,
+    updatedET: newer.updatedET,
+  });
+}
 async function loadBigBuys() {
+  if (!state.bigBuys) {
+    const cached = loadJson(LS_BIG_BUYS, null);
+    if (cached && Array.isArray(cached.buys)) state.bigBuys = cached;
+  }
   try {
     const data = await fetchJson(BIG_BUYS_JSON, { cacheBust: true });
     if (!data || !Array.isArray(data.buys)) throw new Error("Invalid big-buys.json");
-    state.bigBuys = data;
+    state.bigBuys = mergeBigBuys(state.bigBuys, data);
+    saveJson(LS_BIG_BUYS, state.bigBuys);
     state.bigBuysAt = new Date();
     state.bigBuysErr = null;
   } catch (e) {
+    // Keep showing the last good list instead of replacing it with an error.
     state.bigBuysErr = e.message || String(e);
   }
   if (state.nav === "bigbuys") renderWorkspace();
