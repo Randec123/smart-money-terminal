@@ -2797,7 +2797,8 @@ const WHALE_POOL_EVERY = 30000;     // one pool every 30s while Whale Flow is op
 const WHALE_POOL_IDLE = 60000;      // one pool every 60s in the background
 const WHALE_GLOBAL_EVERY = 120000;  // all-chain trending list refresh
 const WHALE_MAX_POOLS = 10;
-const WHALE_KEEP = 1000;
+const WHALE_KEEP = 3000;
+const WHALE_BUYS_JSON = "data/whale-buys.json";
 // Whale trades are kept for 24 hours (was 60 minutes) and saved in this browser,
 // so they no longer vanish an hour later or when the page is reloaded.
 const WHALE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -2822,6 +2823,7 @@ const whale = {
   trades: loadWhaleTrades(),
   globalPools: [], globalAt: null, globalErr: null,
   cursor: 0, at: null, err: null, lastPool: null, scanned: new Set(),
+  serverAt: null, serverErr: null,
 };
 function saveWhale() { saveJson(LS_WHALE, { threshold: whale.threshold, scope: whale.scope, side: whale.side }); }
 function whaleTimeMs(r) {
@@ -2839,6 +2841,28 @@ function loadWhaleTrades() {
 }
 function saveWhaleTrades() {
   saveJson(LS_WHALE_TRADES, [...whale.trades.values()]);
+}
+// Hourly server-side whale history (tools/whale_collect.py, run by push-snapshot.sh).
+// Merged by the same key as the live feed; existing rows are kept, so a failed or
+// older fetch never removes anything.
+async function loadWhaleServer() {
+  try {
+    const data = await fetchJson(WHALE_BUYS_JSON, { cacheBust: true });
+    if (!data || !Array.isArray(data.trades)) throw new Error("Invalid whale-buys.json");
+    let added = 0;
+    for (const r of data.trades) {
+      if (!r || typeof r.key !== "string" || whale.trades.has(r.key)) continue;
+      whale.trades.set(r.key, r);
+      added += 1;
+    }
+    whale.serverAt = data.updatedET || null;
+    whale.serverErr = null;
+    pruneWhales();
+    if (added && onWhaleView()) refreshWhaleBody();
+    else if (onWhaleView()) { const up = document.getElementById("whale-updated"); if (up) up.textContent = whaleStamp(); }
+  } catch (e) {
+    whale.serverErr = e.message || String(e);
+  }
 }
 // Shown rows: inside the 24h window and at/above the chosen min size (or a tracked
 // smart wallet on a young pool at $150+). Changing the min size only hides rows;
@@ -2998,7 +3022,7 @@ function renderWhales() {
     h("div", { class: "panel-body", id: "whale-body" }, whaleBody())
   );
   wrap.append(panel);
-  wrap.append(h("p", { class: "page-lead", text: "Refresh: one trending pool is checked every 30 seconds in rotation while this tab is open (every 60 seconds in the background), across the top " + WHALE_MAX_POOLS + " pools, so each pool about every 5 minutes while this tab is open (about 10 minutes in the background). GeckoTerminal's free API allows only a few calls per minute, so this is deliberately gentle. Trades are kept for 24 hours and saved in this browser, so they stay on the list after a reload. Polling pauses when this browser tab is hidden and backs off on rate limits. Your size, side and chain settings are saved in this browser." }));
+  wrap.append(h("p", { class: "page-lead", text: "Refresh: one trending pool is checked every 30 seconds in rotation while this tab is open (every 60 seconds in the background), across the top " + WHALE_MAX_POOLS + " pools, so each pool about every 5 minutes while this tab is open (about 10 minutes in the background). GeckoTerminal's free API allows only a few calls per minute, so this is deliberately gentle. Trades are kept for 24 hours and saved in this browser, so they stay on the list after a reload. An hourly server job also saves whale trades of $1K+ from the Solana trending pools into data/whale-buys.json, so trades from hours when this page was closed still show up here, on every device. Polling pauses when this browser tab is hidden and backs off on rate limits. Your size, side and chain settings are saved in this browser." }));
   return wrap;
 }
 function setWhaleThreshold(v) {
@@ -3019,6 +3043,7 @@ function whaleStamp() {
   const bits = [stamp("LIVE", whale.at, whale.err)];
   bits.push("scanned " + Math.min(whale.scanned.size, pools.length) + "/" + pools.length + " pools");
   if (whale.lastPool) bits.push("last " + whale.lastPool);
+  if (whale.serverAt) bits.push("hourly history as of " + whale.serverAt);
   if (whale.scope === "all" && whale.globalErr) bits.push("all-chain list error: " + whale.globalErr);
   return bits.join(" · ");
 }
@@ -4902,6 +4927,7 @@ function startPollers() {
   every(loadHlSmart, INTERVAL.smartMoney);
   every(loadChainVolume, INTERVAL.smartMoney);
   every(loadBigBuys, INTERVAL.smartMoney);
+  every(loadWhaleServer, INTERVAL.smartMoney);
   every(loadWatchlist, INTERVAL.watchlist);
   every(() => { if (chartVisible()) loadCandles(tokenAbort?.signal); }, INTERVAL.candles);
   every(() => { if (chartVisible()) loadTrades(tokenAbort?.signal); }, INTERVAL.trades);
@@ -4911,7 +4937,7 @@ function init() {
   applyHash();
   renderAll();
   Promise.all([
-    loadMajors(), loadSmartMoney(), loadHlSmart(), loadChainVolume(), loadBigBuys(), loadTrendingCycle(), loadWatchlist(),
+    loadMajors(), loadSmartMoney(), loadHlSmart(), loadChainVolume(), loadBigBuys(), loadWhaleServer(), loadTrendingCycle(), loadWatchlist(),
   ]).then(() => {
     if (state.selected) {
       if (tokenAbort) tokenAbort.abort();
@@ -4931,6 +4957,7 @@ function init() {
       loadTrendingCycle();
       loadChainVolume();
       loadBigBuys();
+      loadWhaleServer();
       loadHlSmart();
       if (state.selected) {
         loadCandles(tokenAbort?.signal);

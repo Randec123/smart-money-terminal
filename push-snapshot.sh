@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Merge new GMGN wallets, refresh the Hyperliquid stock-perp snapshot, then commit
 # data/smart-money.json, data/smart-wallets.json, data/hl-smart.json,
-# data/chain-volume.json, data/big-buys.json (when present) and (when changed) data/gmgn-top-wallets.json and push
+# data/chain-volume.json, data/big-buys.json (when present), data/whale-buys.json (when present) and (when changed) data/gmgn-top-wallets.json and push
 # to main using $GH_TOKEN (never stored in .git/config).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -51,6 +51,16 @@ fi
 # entries are never pruned automatically. Only staged when it parses.
 if [ -f data/big-buys.json ] && python3 -c "import json;assert isinstance(json.load(open('data/big-buys.json')).get('buys'), list)"; then
   FILES="$FILES data/big-buys.json"
+fi
+# Whale Flow history (tools/whale_collect.py): public GeckoTerminal large trades
+# ($1k+) on Solana trending pools, merged into data/whale-buys.json and pruned to
+# the last 24h. Best-effort with a time budget; a failure keeps the last good file
+# and never blocks the snapshot push.
+if timeout 75 python3 tools/whale_collect.py; then :; else
+  echo "whale-buys refresh failed; keeping the last good file" >&2
+fi
+if [ -f data/whale-buys.json ] && python3 -c "import json;assert isinstance(json.load(open('data/whale-buys.json')).get('trades'), list)"; then
+  FILES="$FILES data/whale-buys.json"
 fi
 AS_OF=$(python3 - <<'PYASOF'
 import json
