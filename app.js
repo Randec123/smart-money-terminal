@@ -315,6 +315,68 @@ function rowCapDisplay(obj) {
 function priceInline(obj) {
   return h("span", { class: "cap-inline mono price-inline" }, "· ", h("span", { class: "cap-val", text: formatUsd(obj?.price) }));
 }
+
+/* Token age (Dec 9, 2026). Timestamps come from the data files (GMGN createdAt /
+   poolOpenedAt in data/smart-money.json, GeckoTerminal pool createdAt in
+   data/whale-buys.json) or from live GeckoTerminal / DexScreener pools. The age is
+   computed here from the timestamp, so it stays current between refreshes.
+   Earliest known time wins per token address. Rows with no known time show nothing. */
+const tokenAgeIndex = new Map();
+function ageToMs(v) {
+  if (v == null || v === "" || v === 0) return null;
+  if (typeof v === "number" || /^\d+(\.\d+)?$/.test(String(v))) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    return n < 1e12 ? n * 1000 : n;
+  }
+  const t = new Date(v).getTime();
+  return Number.isFinite(t) && t > 0 ? t : null;
+}
+function noteTokenAge(net, addr, ...times) {
+  if (!addr) return;
+  const k = capCacheKey(net, addr);
+  for (const v of times) {
+    const ms = ageToMs(v);
+    if (ms == null) continue;
+    const prev = tokenAgeIndex.get(k);
+    if (prev == null || ms < prev) tokenAgeIndex.set(k, ms);
+  }
+}
+function noteTokenAges(list) {
+  for (const t of list || []) {
+    if (!t) continue;
+    noteTokenAge(t.network || t.net || t.chain, t.address || t.mint, t.createdAt, t.createdTs, t.poolOpenedAt);
+  }
+}
+function tokenAgeMs(obj) {
+  if (!obj) return null;
+  let best = null;
+  const consider = (v) => { const ms = ageToMs(v); if (ms != null && (best == null || ms < best)) best = ms; };
+  consider(obj.createdAt);
+  consider(obj.createdTs);
+  const addr = obj.address || obj.mint;
+  if (addr) {
+    const hit = tokenAgeIndex.get(capCacheKey(obj.network || obj.net || obj.chain, addr));
+    if (hit != null && (best == null || hit < best)) best = hit;
+  }
+  return best;
+}
+// Compact age like "12m", "5h", "3d"; null when unknown.
+function tokenAgeText(obj) {
+  const ms = tokenAgeMs(obj);
+  if (ms == null) return null;
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return s + "s";
+  if (s < 3600) return Math.floor(s / 60) + "m";
+  if (s < 86400) return Math.floor(s / 3600) + "h";
+  return Math.floor(s / 86400) + "d";
+}
+// Inline "· 5h" next to the price, same muted style as the inline price / MC.
+function ageInline(obj) {
+  const a = tokenAgeText(obj);
+  if (!a) return null;
+  return h("span", { class: "cap-inline mono age-inline", title: "Token age" }, "· ", h("span", { class: "cap-val", text: a }));
+}
 function formatUsd(n, kind) {
   if (n == null || !Number.isFinite(n)) return "—";
   const sign = n < 0 ? "−" : "";
@@ -498,6 +560,7 @@ async function flushCapQueue() {
               buysM5: num(p?.txns?.m5?.buys), sellsM5: num(p?.txns?.m5?.sells),
               createdAt: p?.pairCreatedAt || null,
             });
+            noteTokenAge(chain, a, p?.pairCreatedAt);
             if (p) filled = true;
             if (tracked.mintInfo && tracked.mintInfo[a]) {
               tracked.mintInfo[a].mc = num(p?.marketCap);
@@ -690,6 +753,7 @@ function poolToToken(pool, included) {
     source: "live",
   };
   rememberCap(network, address, tok.mc, tok.fdv);
+  noteTokenAge(network, address, tok.createdAt);
   return tok;
 }
 function dsPairToToken(p) {
@@ -715,6 +779,7 @@ function dsPairToToken(p) {
     image: p.info?.imageUrl || null, source: "live",
   };
   rememberCap(network, address, tok.mc, tok.fdv);
+  noteTokenAge(network, address, tok.createdAt);
   return tok;
 }
 function pickBestPair(pairs) {
@@ -725,7 +790,7 @@ function gmgnToToken(row) {
   return {
     id: (row.chain || "solana") + ":" + row.address,
     network: row.chain || "solana", chainLabel: chainLabel(row.chain || "solana"),
-    pool: "", dex: "", createdAt: null, address: row.address, name: row.name, symbol: row.symbol,
+    pool: "", dex: "", createdAt: row.createdAt || (row.createdTs ? new Date(row.createdTs * 1000).toISOString() : null), address: row.address, name: row.name, symbol: row.symbol,
     quoteSymbol: "SOL", price: num(row.price), mc: num(row.mc), fdv: num(row.mc), liquidity: null,
     chg: { h1: num(row.chg1h) }, tx: {}, vol: { h1: num(row.vol1h) }, image: null,
     holders: row.holders == null ? null : num(row.holders),
@@ -949,11 +1014,24 @@ async function loadBoosts() {
   }
 }
 
+// Token-age registry (data/token-ages.json, written by capture/write_snapshot.py).
+async function loadTokenAges() {
+  try {
+    const data = await fetchJson("data/token-ages.json", { cacheBust: true });
+    const toks = data && data.tokens;
+    if (!toks || typeof toks !== "object") return;
+    const before = tokenAgeIndex.size;
+    for (const [mint, ts] of Object.entries(toks)) noteTokenAge("solana", mint, ts);
+    if (tokenAgeIndex.size > before && (state.nav === "bigbuys" || (isMobile() && state.mobileTab === "bigbuys"))) renderWorkspace();
+  } catch { /* optional */ }
+}
+
 async function loadSmartMoney() {
   try {
     const data = await fetchJson(SMART_JSON, { cacheBust: true });
     if (!data || typeof data !== "object") throw new Error("Invalid smart-money.json");
     state.smart = data;
+    noteTokenAges(data.trending);
     state.smartAt = data.asOfET || data.asOfISO || null;
     state.smartFetchedAt = new Date();
     state.smartErr = null;
@@ -1550,6 +1628,7 @@ function coinRow(coin, { tab }) {
   const name = h("div", { class: "name-row" },
     h("span", { class: "sym accent", text: coin.symbol || "—" }),
     priceInline(coin),
+    tab === "new" ? null : ageInline(coin),
     h("span", { class: "chip", text: coin.chainLabel || "" })
   );
   if (isDuplicateTicker(coin) || tab === "smart") name.append(h("span", { class: "chip", text: shortCa(coin.address) }));
@@ -1578,7 +1657,8 @@ function tokenCard(coin) {
       ),
       h("div", { class: "sub" },
         (coin.name || coin.symbol || "—") + " ",
-        priceInline(coin)
+        priceInline(coin),
+        ageInline(coin)
       )
     ),
     h("div", { class: "right" },
@@ -2023,7 +2103,7 @@ function renderWatchlist() {
     const chg = tok?.chg?.h1 ?? tok?.chg?.h24;
     card.append(h("div", { class: "top" },
       h("div", {},
-        h("div", { class: "name-row" }, h("span", { class: "sym", text: sym }), capInline(tok || { chain: w.chain, address: w.address }), h("span", { class: "chip", text: chainLabel(w.chain) })),
+        h("div", { class: "name-row" }, h("span", { class: "sym", text: sym }), capInline(tok || { chain: w.chain, address: w.address }), ageInline(tok || { chain: w.chain, address: w.address }), h("span", { class: "chip", text: chainLabel(w.chain) })),
         h("div", { class: "ca", text: w.address })
       ),
       h("div", { class: "right" },
@@ -2866,6 +2946,10 @@ async function loadWhaleServer() {
   try {
     const data = await fetchJson(WHALE_BUYS_JSON, { cacheBust: true });
     if (!data || !Array.isArray(data.trades)) throw new Error("Invalid whale-buys.json");
+    const ageBefore = tokenAgeIndex.size;
+    noteTokenAges(data.pools);
+    noteTokenAges(data.trades);
+    const newAges = tokenAgeIndex.size > ageBefore;
     let added = 0;
     for (const r of data.trades) {
       if (!r || typeof r.key !== "string" || whale.trades.has(r.key)) continue;
@@ -2875,7 +2959,7 @@ async function loadWhaleServer() {
     whale.serverAt = data.updatedET || null;
     whale.serverErr = null;
     pruneWhales();
-    if (added && onWhaleView()) refreshWhaleBody();
+    if ((added || newAges) && onWhaleView()) refreshWhaleBody();
     else if (onWhaleView()) { const up = document.getElementById("whale-updated"); if (up) up.textContent = whaleStamp(); }
   } catch (e) {
     whale.serverErr = e.message || String(e);
@@ -2958,7 +3042,7 @@ async function whaleTick() {
         wallet: a.tx_from_address || "", tx: a.tx_hash, net, network: tok.network,
         symbol: tok.symbol, name: tok.name, address: tok.address, pool: tok.pool, chainLabel: tok.chainLabel,
         price: a.kind === "sell" ? num(a.price_from_in_usd) : num(a.price_to_in_usd),
-        mc: tok.mc, fdv: tok.fdv,
+        mc: tok.mc, fdv: tok.fdv, createdAt: tok.createdAt || null,
         smart: q.smart || null,
         smartTag: q.smart ? trackedTag(q.smart) : null,
       });
@@ -3108,7 +3192,7 @@ function whaleBody() {
     const isRepeat = s && (s.buys >= 2 || s.tokens.size >= 2);
     tb.append(h("tr", {},
       h("td", { class: "mono", text: formatEtDayClock(r.t) }),
-      h("td", {}, h("a", { href: "#", text: r.symbol, onclick: (e) => { e.preventDefault(); openWhaleToken(r); } }), " ", capInline(r)),
+      h("td", {}, h("a", { href: "#", text: r.symbol, onclick: (e) => { e.preventDefault(); openWhaleToken(r); } }), " ", capInline(r), ageInline(r)),
       h("td", { text: r.chainLabel }),
       h("td", { class: r.side === "buy" ? "side-buy" : "side-sell", text: r.side === "buy" ? "Buy" : "Sell" }),
       h("td", { class: "num", text: formatUsd(r.usd, "size") }),
@@ -3144,7 +3228,7 @@ function whaleCard(r, s) {
           isRepeat ? h("span", { class: "chip whale", text: "repeat ×" + s.buys }) : null,
           r.smart ? h("span", { class: "chip tracked", text: (r.smart.top ? "smart · top-15" : "smart") }) : (tracked.byFull.has(r.wallet) ? h("span", { class: "chip tracked", text: tracked.byFull.get(r.wallet).top ? "top-15 profitable" : "tracked" }) : null)
         ),
-        h("div", { class: "sub" }, formatEtDayClock(r.t) + " · ", walletLink(r))
+        h("div", { class: "sub" }, formatEtDayClock(r.t) + " · ", walletLink(r), ageInline(r))
       ),
       h("div", { class: "right" }, h("div", { class: "mono", style: { fontSize: "15px", fontWeight: "600" }, text: formatUsd(r.usd, "size") }))
     ),
@@ -3765,7 +3849,7 @@ function trackedBody() {
     for (const r of rows) box.append(h("div", { class: "token-card", style: { marginBottom: "8px", cursor: "default" } },
       h("div", { class: "top" },
         h("div", {},
-          h("div", { class: "name-row" }, h("span", { class: "sym", text: r.symbol || shortCa(r.mint) }), capInline(r),
+          h("div", { class: "name-row" }, h("span", { class: "sym", text: r.symbol || shortCa(r.mint) }), capInline(r), ageInline({ ...r, address: r.address || r.mint }),
             h("span", { class: r.side === "buy" ? "chip up" : "chip down", text: r.side === "buy" ? "Buy" : "Sell" }),
             h("span", { class: "chip tracked", text: trackedTag(r.entry) })),
           h("div", { class: "sub" }, formatEtClock(r.t) + " · ", trackedWalletLink(r), " · " + r.via)),
@@ -3780,7 +3864,7 @@ function trackedBody() {
     tb.append(h("tr", {},
       h("td", { class: "mono", text: formatEtClock(r.t) }),
       h("td", {}, trackedWalletLink(r), h("span", { class: "chip tracked", text: trackedTag(r.entry) })),
-      h("td", {}, h("a", { href: "#", text: r.symbol || shortCa(r.mint), onclick: (e) => { e.preventDefault(); resolveAndSelect("solana", r.mint); } }), " ", capInline(r)),
+      h("td", {}, h("a", { href: "#", text: r.symbol || shortCa(r.mint), onclick: (e) => { e.preventDefault(); resolveAndSelect("solana", r.mint); } }), " ", capInline(r), ageInline({ ...r, address: r.address || r.mint })),
       h("td", { class: r.side === "buy" ? "side-buy" : "side-sell", text: r.side === "buy" ? "Buy" : "Sell" }),
       h("td", { class: "num", text: r.usd == null ? "—" : formatUsd(r.usd, "size") }),
       h("td", { class: "sub", text: r.via }),
@@ -3933,7 +4017,7 @@ function renderBigBuys() {
   const tb = h("tbody");
   for (const b of rows) {
     const tokCell = h("td", {},
-      h("div", {}, h("strong", { text: b.symbol || b.name || "?" }), b.overnight ? h("span", { class: "pill snap", style: { marginLeft: "6px" }, text: "Overnight" }) : null),
+      h("div", {}, h("strong", { text: b.symbol || b.name || "?" }), ageInline({ chain: "solana", address: b.mint }), b.overnight ? h("span", { class: "pill snap", style: { marginLeft: "6px" }, text: "Overnight" }) : null),
       h("div", { class: "sub", text: b.name || "" }),
       h("button", { type: "button", class: "mono sub", title: "Copy mint", style: { background: "none", border: "0", padding: "0", color: "inherit", cursor: "pointer" }, onclick: () => copyText(b.mint), text: shortCa(b.mint) }));
     tb.append(h("tr", {},
@@ -4954,7 +5038,7 @@ function init() {
   applyHash();
   renderAll();
   Promise.all([
-    loadMajors(), loadSmartMoney(), loadHlSmart(), loadChainVolume(), loadBigBuys(), loadWhaleServer(), loadTrendingCycle(), loadWatchlist(),
+    loadMajors(), loadSmartMoney(), loadHlSmart(), loadChainVolume(), loadBigBuys(), loadTokenAges(), loadWhaleServer(), loadTrendingCycle(), loadWatchlist(),
   ]).then(() => {
     if (state.selected) {
       if (tokenAbort) tokenAbort.abort();

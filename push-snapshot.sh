@@ -52,6 +52,11 @@ fi
 if [ -f data/big-buys.json ] && python3 -c "import json;assert isinstance(json.load(open('data/big-buys.json')).get('buys'), list)"; then
   FILES="$FILES data/big-buys.json"
 fi
+# Token-age registry (written by capture/write_snapshot.py): mint -> creation time,
+# for Big Buys mints. Only staged when it parses.
+if [ -f data/token-ages.json ] && python3 -c "import json;assert isinstance(json.load(open('data/token-ages.json')).get('tokens'), dict)"; then
+  FILES="$FILES data/token-ages.json"
+fi
 # Whale Flow history (tools/whale_collect.py): public GeckoTerminal large trades
 # ($1k+) on Solana trending pools, merged into data/whale-buys.json and pruned to
 # the last 24h. Best-effort with a time budget; a failure keeps the last good file

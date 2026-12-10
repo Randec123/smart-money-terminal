@@ -220,10 +220,19 @@ def main() -> int:
                 "price": fnum(a.get("price_from_in_usd") if kind == "sell" else a.get("price_to_in_usd")),
                 "mc": p.get("mc"), "fdv": p.get("fdv"), "smart": None, "smartTag": None,
                 "src": "hourly",
+                # Pool creation time (GeckoTerminal pool_created_at), for the token-age label.
+                "createdAt": p.get("createdAt"),
             }
             added += 1
 
     trades = [t for t in by_key.values() if iso_ms(t.get("t")) >= cutoff]
+    pool_created = {}
+    for p in list(db.get("pools", [])) + list(current):
+        if isinstance(p, dict) and p.get("pool") and p.get("createdAt"):
+            pool_created[p["pool"]] = p["createdAt"]
+    for t in trades:
+        if not t.get("createdAt") and pool_created.get(t.get("pool")):
+            t["createdAt"] = pool_created[t.get("pool")]
     trades.sort(key=lambda t: -iso_ms(t.get("t")))
     trades = trades[:KEEP]
 
