@@ -18,7 +18,7 @@ const INTERVAL = {
   trending: 60_000,
   newPools: 60_000,
   boosts: 60_000,
-  trades: 15_000,
+  trades: 60_000,
   candles: 60_000,
   smartMoney: 5 * 60_000,
   watchlist: 60_000,
@@ -248,7 +248,8 @@ async function fetchJson(url, { signal, timeout = 20000, cacheBust = false } = {
         const st = hostStateFor(host);
         let wait;
         if (host === GT_HOST) {
-          st.netBackoffMs = st.netBackoffMs ? Math.min(st.netBackoffMs * 2, 60000) : 10000;
+          // GeckoTerminal's free limit is ~30 req/min, so a short pause is enough.
+          st.netBackoffMs = st.netBackoffMs ? Math.min(Math.round(st.netBackoffMs * 1.5), 30000) : 15000;
           wait = st.netBackoffMs;
         } else {
           wait = 8000;
@@ -263,8 +264,12 @@ async function fetchJson(url, { signal, timeout = 20000, cacheBust = false } = {
     if (res.status === 429) {
       const st = hostStateFor(hostOf(url));
       const ra = res.headers.get("Retry-After");
-      const wait = ra && /^\d+$/.test(ra) ? Number(ra) * 1000 : Math.min(Math.max(st.backoffMs * 2, 15000), 120000);
-      st.backoffMs = Math.min(Math.max(wait, 15000), 120000);
+      const isGt = hostOf(url) === GT_HOST;
+      let wait;
+      if (ra && /^\d+$/.test(ra)) wait = Math.min(Math.max(Number(ra) * 1000, 5000), isGt ? 60000 : 120000);
+      else if (isGt) wait = Math.min(Math.max(st.backoffMs * 1.5, 15000), 30000);
+      else wait = Math.min(Math.max(st.backoffMs * 2, 15000), 120000);
+      st.backoffMs = wait;
       noteBackoff(url, wait);
       const err = new Error("Rate limited (429); backing off");
       err.code = "429";
@@ -964,6 +969,8 @@ async function loadTrendingCycle() {
   const secondary = rest[(state._trendRot = (state._trendRot || 0) + 1) % rest.length];
   await loadTrendingWindow(primary);
   if (gtBlocked()) return;
+  // While the live chart is on screen, keep GeckoTerminal's budget for candles/trades.
+  if (chartVisible() && trendingList(secondary === "new" ? state.trendWin : secondary).length) return;
   if (secondary === "new") await loadNewPools();
   else await loadTrendingWindow(secondary);
 }
@@ -1115,12 +1122,17 @@ async function selectToken(token, { skipRender } = {}) {
     state.candles = []; state.trades = [];
     state.candlesAt = null; state.tradesAt = null;
     state.candlesErr = null; state.tradesErr = null;
+    state.candlesNote = null; state.tradesNote = null;
+    restoreCachedCandles(token, state.tf);
+    restoreCachedTrades(token);
     chartFittedFor = "";
     if (tokenAbort) tokenAbort.abort();
     tokenAbort = new AbortController();
   }
   if (!skipRender) renderWorkspace();
-  await Promise.all([loadCandles(tokenAbort?.signal), loadTrades(tokenAbort?.signal)]);
+  // Candles first so they get GeckoTerminal's budget before the trades list.
+  await loadCandles(tokenAbort?.signal);
+  await loadTrades(tokenAbort?.signal);
 }
 
 async function resolveAndSelect(chain, address) {
@@ -1138,17 +1150,144 @@ async function resolveAndSelect(chain, address) {
   }
 }
 
-async function loadCandles(signal) {
+/* ======================================================================
+   Candle / trade cache: keep GeckoTerminal (~30 req/min free) for fresh
+   OHLCV only. Recently loaded candles are reused from memory and
+   localStorage, so switching tokens or timeframes does not re-hit the API,
+   and a 429 keeps showing the last candles instead of an error screen.
+   ====================================================================== */
+const LS_CANDLE_CACHE = "smt-candle-cache-v1";
+const CANDLE_TTL = { m1: 60_000, m5: 150_000, m15: 180_000, h1: 300_000, h4: 600_000 };
+const TRADES_TTL = 45_000;
+const CANDLE_STORE_MAX_AGE = 24 * 3600_000;
+const candleMem = new Map(); // key -> { at, rows }
+const tradesMem = new Map();
+let candleStore = null;
+let candleStoreTimer = null;
+
+function candleTtl(tf) { return CANDLE_TTL[tf] || 120_000; }
+function poolNet(tok) { return GT_NET[tok.network] || tok.network || "solana"; }
+function candleKey(tok, tf) { return poolNet(tok) + ":" + tok.pool + ":" + (tf || "m15"); }
+function tradesKey(tok) { return poolNet(tok) + ":" + tok.pool; }
+
+function loadCandleStore() {
+  if (candleStore) return candleStore;
+  candleStore = loadJson(LS_CANDLE_CACHE, {}) || {};
+  const now = Date.now();
+  for (const [k, v] of Object.entries(candleStore)) {
+    if (!v || !Array.isArray(v.rows) || now - (v.at || 0) > CANDLE_STORE_MAX_AGE) delete candleStore[k];
+  }
+  return candleStore;
+}
+function persistCandleStoreSoon() {
+  if (candleStoreTimer) return;
+  candleStoreTimer = setTimeout(() => {
+    candleStoreTimer = null;
+    const store = loadCandleStore();
+    const keys = Object.keys(store).sort((a, b) => (store[b].at || 0) - (store[a].at || 0));
+    for (const k of keys.slice(40)) delete store[k];
+    saveJson(LS_CANDLE_CACHE, store);
+  }, 1500);
+}
+function getCachedCandles(tok, tf) {
+  if (!tok || !tok.pool) return null;
+  const key = candleKey(tok, tf);
+  let hit = candleMem.get(key);
+  if (!hit) {
+    const stored = loadCandleStore()[key];
+    if (stored && Array.isArray(stored.rows) && stored.rows.length) {
+      hit = { at: stored.at, rows: stored.rows };
+      candleMem.set(key, hit);
+    }
+  }
+  return hit && hit.rows.length ? hit : null;
+}
+function putCachedCandles(tok, tf, rows) {
+  if (!tok || !tok.pool || !rows.length) return;
+  const key = candleKey(tok, tf);
+  const entry = { at: Date.now(), rows };
+  candleMem.set(key, entry);
+  loadCandleStore()[key] = entry;
+  persistCandleStoreSoon();
+}
+function restoreCachedCandles(tok, tf) {
+  const hit = getCachedCandles(tok, tf);
+  if (!hit) return false;
+  state.candles = hit.rows;
+  state.candlesAt = new Date(hit.at);
+  state.candlesKey = candleKey(tok, tf);
+  return true;
+}
+function restoreCachedTrades(tok) {
+  if (!tok || !tok.pool) return false;
+  const hit = tradesMem.get(tradesKey(tok));
+  if (!hit || !hit.rows.length) return false;
+  state.trades = hit.rows;
+  state.tradesAt = new Date(hit.at);
+  return true;
+}
+function sameSelection(tok, tf) {
+  return state.selected && tok && state.selected.pool === tok.pool && (tf == null || state.tf === tf);
+}
+function gtRetryText() {
+  const until = hostStateFor(GT_HOST).until || 0;
+  const secs = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+  return gtBlocked() ? "retrying in " + secs + "s" : "retrying shortly";
+}
+function cachedNote(at) {
+  const age = at ? Math.round((Date.now() - at.getTime()) / 1000) : null;
+  return "GeckoTerminal is busy (rate limited) · showing cached candles" +
+    (age != null ? " from " + (age < 90 ? age + "s" : Math.round(age / 60) + "m") + " ago" : "") +
+    " · " + gtRetryText();
+}
+
+// After a GT cooldown, reload the chart automatically.
+let gtRetryTimer = null;
+let candlesInFlight = false;
+function scheduleGtRetry() {
+  if (gtRetryTimer) return;
+  const wait = Math.max(1000, (hostStateFor(GT_HOST).until || 0) - Date.now() + 500);
+  gtRetryTimer = setTimeout(() => {
+    gtRetryTimer = null;
+    if (gtBlocked()) { scheduleGtRetry(); return; }
+    if (document.hidden || !state.selected || !chartVisible()) return;
+    loadCandles(tokenAbort?.signal);
+    loadTrades(tokenAbort?.signal);
+  }, wait);
+}
+
+async function loadCandles(signal, { force } = {}) {
   const tok = state.selected;
+  const tf = state.tf;
   if (!tok || !tok.pool) {
     state.candlesErr = tok ? "No pool address for this token yet." : null;
     updateChartPanel();
     return;
   }
-  const net = GT_NET[tok.network] || tok.network || "solana";
-  const spec = TF[state.tf] || TF.m15;
-  const url = GT + "/networks/" + net + "/pools/" + tok.pool + "/ohlcv/" + spec.path +
+  const key = candleKey(tok, tf);
+  const cached = getCachedCandles(tok, tf);
+  // Show cached candles for this token/timeframe immediately.
+  if (cached && (state.candlesKey !== key || !state.candles.length)) {
+    restoreCachedCandles(tok, tf);
+    updateChartPanel();
+  }
+  // Fresh enough: skip the network call entirely.
+  if (cached && !force && Date.now() - cached.at < candleTtl(tf)) {
+    if (state.candlesKey === key) {
+      state.candlesErr = null;
+      state.candlesNote = gtBlocked() ? cachedNote(state.candlesAt) : null;
+    }
+    updateChartPanel();
+    return;
+  }
+  if (gtBlocked()) {
+    gtCandleUnavailable(tok, tf, cached, "Backing off after a 429");
+    return;
+  }
+  const spec = TF[tf] || TF.m15;
+  const url = GT + "/networks/" + poolNet(tok) + "/pools/" + tok.pool + "/ohlcv/" + spec.path +
     "?aggregate=" + spec.aggregate + "&limit=100&currency=usd";
+  candlesInFlight = true;
   try {
     const data = await fetchJson(url, { signal });
     const raw = data?.data?.attributes?.ohlcv_list || [];
@@ -1161,15 +1300,57 @@ async function loadCandles(signal) {
       if (dedup.length && dedup[dedup.length - 1].time === r.time) dedup[dedup.length - 1] = r;
       else dedup.push(r);
     }
-    state.candles = dedup;
-    state.candlesAt = new Date();
+    putCachedCandles(tok, tf, dedup);
+    if (!sameSelection(tok, tf)) return; // user moved on while this was loading
+    if (dedup.length) {
+      state.candles = dedup;
+      state.candlesAt = new Date();
+      state.candlesKey = key;
+    }
     state.candlesErr = null;
+    state.candlesNote = null;
     updateChartPanel();
   } catch (e) {
     if (e.name === "AbortError") return;
-    state.candlesErr = e.message;
+    if (!sameSelection(tok, tf)) return;
+    if (e.code === "429" || e.code === "BACKOFF") {
+      gtCandleUnavailable(tok, tf, getCachedCandles(tok, tf), e.message);
+      return;
+    }
+    if (state.candles.length && state.candlesKey === key) {
+      state.candlesNote = "Refresh failed (" + e.message + ") · showing last loaded candles";
+    } else {
+      state.candlesErr = e.message;
+    }
     updateChartPanel();
+  } finally {
+    candlesInFlight = false;
   }
+}
+
+function gtCandleUnavailable(tok, tf, cached, msg) {
+  const key = candleKey(tok, tf);
+  const tfLabel = (TF[tf] || {}).label || tf;
+  if (cached && cached.rows.length) {
+    state.candles = cached.rows;
+    state.candlesAt = new Date(cached.at);
+    state.candlesKey = key;
+    state.candlesErr = null;
+    state.candlesNote = cachedNote(state.candlesAt);
+  } else if (state.candles.length) {
+    // Keep whatever candles are on screen (same chart, or the previous timeframe).
+    const prevTf = String(state.candlesKey || "").split(":").pop();
+    state.candlesErr = null;
+    state.candlesNote = state.candlesKey === key ? cachedNote(state.candlesAt)
+      : "GeckoTerminal is busy (rate limited) · " + tfLabel + " candles not loaded yet, still showing " +
+        ((TF[prevTf] || {}).label || prevTf) + " · " + gtRetryText();
+  } else {
+    // Nothing cached: offer the free DexScreener chart embed instead of a blank error.
+    state.candlesErr = "GeckoTerminal is rate limited · " + gtRetryText() + ". You can use the DexScreener chart meanwhile.";
+    state.candlesNote = null;
+  }
+  scheduleGtRetry();
+  updateChartPanel();
 }
 
 async function loadTrades(signal) {
@@ -1179,8 +1360,23 @@ async function loadTrades(signal) {
     updateTradesPanel();
     return;
   }
-  const net = GT_NET[tok.network] || tok.network || "solana";
-  const url = GT + "/networks/" + net + "/pools/" + tok.pool + "/trades?trade_volume_in_usd_greater_than=1";
+  const tkey = tradesKey(tok);
+  const cached = tradesMem.get(tkey);
+  if (cached && Date.now() - cached.at < TRADES_TTL) {
+    if (!state.trades.length) restoreCachedTrades(tok);
+    state.tradesErr = null;
+    updateTradesPanel();
+    return;
+  }
+  // Trades are secondary: leave GeckoTerminal's budget to candles while it is cooling down
+  // or the chart itself still needs a fresh load.
+  if (gtBlocked() || (chartVisible() && candlesInFlight)) {
+    if (!state.trades.length) restoreCachedTrades(tok);
+    if (cached || state.trades.length) state.tradesNote = "paused while GeckoTerminal cools down";
+    updateTradesPanel();
+    return;
+  }
+  const url = GT + "/networks/" + poolNet(tok) + "/pools/" + tok.pool + "/trades?trade_volume_in_usd_greater_than=1";
   try {
     const data = await fetchJson(url, { signal });
     const rows = (data.data || []).map((t) => {
@@ -1192,14 +1388,23 @@ async function loadTrades(signal) {
         price: num(a.price_to_in_usd) || num(a.price_from_in_usd),
         tx: a.tx_hash,
       };
-    });
-    state.trades = rows.slice(0, 50);
+    }).slice(0, 50);
+    tradesMem.set(tkey, { at: Date.now(), rows });
+    if (!sameSelection(tok)) return;
+    state.trades = rows;
     state.tradesAt = new Date();
     state.tradesErr = null;
+    state.tradesNote = null;
     updateTradesPanel();
   } catch (e) {
     if (e.name === "AbortError") return;
-    state.tradesErr = e.message;
+    if (!sameSelection(tok)) return;
+    if ((e.code === "429" || e.code === "BACKOFF") && (state.trades.length || restoreCachedTrades(tok))) {
+      state.tradesErr = null;
+      state.tradesNote = "paused while GeckoTerminal cools down";
+    } else {
+      state.tradesErr = e.message;
+    }
     updateTradesPanel();
   }
 }
@@ -1265,14 +1470,36 @@ function ensureChart(el) {
   }
   return true;
 }
+function dsEmbedUrl(tok) {
+  if (!tok || !tok.pool) return "";
+  const chain = tok.network === "eth" ? "ethereum" : (tok.network || "solana");
+  return "https://dexscreener.com/" + chain + "/" + tok.pool + "?embed=1&theme=dark&trades=0&info=0";
+}
+function fillChartEmpty(empty) {
+  if (!empty) return;
+  clear(empty);
+  const msg = state.candlesErr || (state.selected ? "Loading candles…" : "Select a token to load its live chart.");
+  empty.append(h("div", { text: msg }));
+  const embed = dsEmbedUrl(state.selected);
+  if (embed && state.candlesErr && /rate limited|Backing off|429/i.test(state.candlesErr)) {
+    empty.style.flexDirection = "column";
+    empty.style.gap = "8px";
+    empty.append(h("iframe", {
+      class: "ds-embed", src: embed, title: "DexScreener chart", loading: "lazy",
+      style: "width:100%;height:360px;border:0;border-radius:8px;",
+    }));
+  }
+}
 function paintChart() {
   const el = document.getElementById("chart-el");
   const empty = document.getElementById("chart-empty");
+  const note = document.getElementById("chart-note");
+  if (note) { note.hidden = !state.candlesNote; note.textContent = state.candlesNote || ""; }
   if (!el) return;
   if (!state.candles.length) {
     if (empty) {
       empty.hidden = false;
-      empty.textContent = state.candlesErr || (state.selected ? "Loading candles…" : "Select a token to load its live chart.");
+      fillChartEmpty(empty);
     }
     return;
   }
@@ -1297,7 +1524,7 @@ function paintChart() {
 }
 function updateChartPanel() {
   const updated = document.getElementById("chart-updated");
-  if (updated) updated.textContent = stamp("LIVE", state.candlesAt, state.candlesErr);
+  if (updated) updated.textContent = state.candlesNote ? "CACHED · " + (state.candlesAt ? formatEtClock(state.candlesAt) : "") : stamp("LIVE", state.candlesAt, state.candlesErr);
   if (document.getElementById("chart-el")) paintChart();
   const stats = document.getElementById("chart-stats");
   if (stats && state.selected) { clear(stats); stats.append(chartStats(state.selected)); }
@@ -1305,7 +1532,7 @@ function updateChartPanel() {
 function updateTradesPanel() {
   const body = document.getElementById("trades-body");
   const updated = document.getElementById("trades-updated");
-  if (updated) updated.textContent = stamp("LIVE", state.tradesAt, state.tradesErr);
+  if (updated) updated.textContent = state.tradesNote ? "CACHED · " + state.tradesNote : stamp("LIVE", state.tradesAt, state.tradesErr);
   if (!body) return;
   clear(body);
   body.append(tradesTable());
@@ -1749,7 +1976,15 @@ function renderChartPanel() {
     tfSeg.append(h("button", {
       class: state.tf === k ? "active" : "", type: "button",
       onclick: () => {
+        if (state.tf === k) return;
         state.tf = k; chartFittedFor = "";
+        if (restoreCachedCandles(state.selected, k)) {
+          state.candlesErr = null; state.candlesNote = null;
+        } else {
+          // Keep the previous timeframe's candles on screen until the new ones load.
+          state.candlesErr = null;
+          state.candlesNote = state.candles.length ? "Loading " + ((TF[k] || {}).label || k) + " candles…" : null;
+        }
         renderWorkspace();
         if (tokenAbort) tokenAbort.abort();
         tokenAbort = new AbortController();
@@ -1765,8 +2000,11 @@ function renderChartPanel() {
   const g = gmgnUrl(tok.network, tok.address);
   if (g) tools.append(h("a", { class: "btn sm", href: g, target: "_blank", rel: "noreferrer" }, "GMGN"));
   panel.append(title, tools);
+  panel.append(h("div", { class: "chart-note", id: "chart-note", hidden: !state.candlesNote, text: state.candlesNote || "" }));
   panel.append(h("div", { id: "chart-el" }));
-  panel.append(h("div", { class: "chart-empty", id: "chart-empty", hidden: state.candles.length ? true : false, text: state.candlesErr || "Loading candles…" }));
+  const emptyEl = h("div", { class: "chart-empty", id: "chart-empty", hidden: state.candles.length ? true : false });
+  fillChartEmpty(emptyEl);
+  panel.append(emptyEl);
   return panel;
 }
 function chartStats(tok) {
@@ -2174,7 +2412,7 @@ const LS_FIB_FIRED = "smt-fib-fired-v1";
 const FIB_LIST_EVERY = 150000;     // candidate list every 2.5 min while the tab is open
 const FIB_LIST_IDLE = 360000;      // every 6 min when the site is open but this tab is not
 const FIB_OHLCV_EVERY = 8000;      // one token every 8s while the tab is open
-const FIB_OHLCV_IDLE = 30000;      // every 30s otherwise, so alerts can still fire lightly
+const FIB_OHLCV_IDLE = 90000;      // every 30s otherwise, so alerts can still fire lightly
 const FIB_OHLCV_WHALE = 15000;     // slower if Whale Flow is the focused tab
 const FIB_OHLCV_TTL = 4 * 60000;   // reuse candles for 4 minutes
 const FIB_MAX = 24;
@@ -2412,8 +2650,9 @@ async function loadFibCandidates({ force } = {}) {
   add(state.newPools);
   if (scope === "all") add(whale.globalPools);
   const jobs = [];
-  if (preset.pumpOnly && !gtBlocked()) jobs.push(["pumpswap", fibFetchPumpswap]);
-  if (scope === "all" && !gtBlocked()) jobs.push(["trending-all", fibFetchAllTrending]);
+  // Skip the background pumpswap list while the live chart is on screen (saves GeckoTerminal budget).
+  if (preset.pumpOnly && !gtBlocked() && (onFibView() || !chartVisible())) jobs.push(["pumpswap", fibFetchPumpswap]);
+  if (scope === "all" && !gtBlocked() && (onFibView() || !chartVisible())) jobs.push(["trending-all", fibFetchAllTrending]);
   jobs.push(["boosts", () => fibFetchBoostTokens(scope)]);
   const results = await Promise.allSettled(jobs.map(([, fn]) => fn()));
   results.forEach((res, i) => {
@@ -2551,7 +2790,7 @@ function startFibPollers() {
     setTimeout(listLoop, onFibView() ? FIB_LIST_EVERY : FIB_LIST_IDLE);
   };
   const ohlcvLoop = async () => {
-    if (!document.hidden && !gtBlocked()) await fibOhlcvTick();
+    if (!document.hidden && !gtBlocked() && (onFibView() || !chartVisible())) await fibOhlcvTick();
     const delay = !onFibView() ? FIB_OHLCV_IDLE : (onWhaleView() ? FIB_OHLCV_WHALE : FIB_OHLCV_EVERY);
     setTimeout(ohlcvLoop, delay);
   };
@@ -2891,7 +3130,7 @@ function checkCustomAlerts(tokens) {
 /* ---------- Live on-chain whale flow (public GeckoTerminal trades, not smart-money labeled) ---------- */
 const LS_WHALE = "smt-whale-v1";
 const WHALE_POOL_EVERY = 30000;     // one pool every 30s while Whale Flow is open
-const WHALE_POOL_IDLE = 60000;      // one pool every 60s in the background
+const WHALE_POOL_IDLE = 120000;      // one pool every 60s in the background
 const WHALE_GLOBAL_EVERY = 120000;  // all-chain trending list refresh
 const WHALE_MAX_POOLS = 10;
 const WHALE_KEEP = 3000;
@@ -3247,11 +3486,11 @@ function openWhaleToken(r) {
 }
 function startWhalePollers() {
   const loop = async () => {
-    if (!document.hidden && !gtBlocked()) await whaleTick();
+    if (!document.hidden && !gtBlocked() && (onWhaleView() || !chartVisible())) await whaleTick();
     setTimeout(loop, onWhaleView() ? WHALE_POOL_EVERY : WHALE_POOL_IDLE);
   };
   setTimeout(loop, 8000);
-  setInterval(() => { if (!document.hidden && !gtBlocked()) loadWhaleGlobal(); }, WHALE_GLOBAL_EVERY);
+  setInterval(() => { if (!document.hidden && !gtBlocked() && (onWhaleView() || !chartVisible())) loadWhaleGlobal(); }, WHALE_GLOBAL_EVERY);
   if (whale.scope === "all") setTimeout(loadWhaleGlobal, 5000);
 }
 
