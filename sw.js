@@ -1,11 +1,12 @@
 /* Cache version: bump this whenever the app shell (html/css/js/icons) changes. */
-const CACHE_VERSION = "smt-shell-v17";
+const CACHE_VERSION = "smt-shell-v18";
 
 const SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./calls.js",
   "./favicon.svg",
   "./favicon.png",
   "./icons/logo-128.png",

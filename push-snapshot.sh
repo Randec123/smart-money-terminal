@@ -67,6 +67,25 @@ fi
 if [ -f data/whale-buys.json ] && python3 -c "import json;assert isinstance(json.load(open('data/whale-buys.json')).get('trades'), list)"; then
   FILES="$FILES data/whale-buys.json"
 fi
+# Call log (tools/build_calls.py -> data/calls.json) and smart-money chart data
+# (tools/build_smart_chart.py -> data/smart-chart.json). Best-effort with time
+# budgets; a failure keeps the last good file and never blocks the snapshot push.
+if timeout 240 python3 tools/build_calls.py && python3 -c "import json;assert isinstance(json.load(open('data/calls.json')).get('calls'), list)"; then
+  FILES="$FILES data/calls.json"
+else
+  echo "calls refresh failed; keeping the last good file" >&2
+  if [ -f data/calls.json ] && python3 -c "import json;assert isinstance(json.load(open('data/calls.json')).get('calls'), list)"; then
+    FILES="$FILES data/calls.json"
+  fi
+fi
+if timeout 120 python3 tools/build_smart_chart.py && python3 -c "import json;assert isinstance(json.load(open('data/smart-chart.json')).get('tokens'), dict)"; then
+  FILES="$FILES data/smart-chart.json"
+else
+  echo "smart-chart refresh failed; keeping the last good file" >&2
+  if [ -f data/smart-chart.json ] && python3 -c "import json;assert isinstance(json.load(open('data/smart-chart.json')).get('tokens'), dict)"; then
+    FILES="$FILES data/smart-chart.json"
+  fi
+fi
 AS_OF=$(python3 - <<'PYASOF'
 import json
 from pathlib import Path
