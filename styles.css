@@ -618,3 +618,14 @@ table.data tr.cv-lead td { background: rgba(38, 198, 218, 0.06); }
 .smart-legend-float { position: absolute; top: 4px; left: 6px; z-index: 3; padding: 2px 6px; font-size: 11px; gap: 10px; background: rgba(14, 18, 24, 0.75); border-radius: 4px; pointer-events: none; max-width: calc(100% - 90px); }
 .chart-note { font-size: 11px; color: var(--text-mute, #8b98a8); padding: 2px 8px 4px; opacity: 0.85; }
 .chart-note[hidden] { display: none; }
+/* ---- Options Flow tab (#flow) ---- */
+.of-table td, .of-table th { white-space: nowrap; }
+.of-table th.of-sort { cursor: pointer; user-select: none; }
+.of-table th.of-sort:hover, .of-table th.of-sort.active { color: var(--text); }
+.of-table tbody tr { cursor: pointer; }
+.of-table tr.of-sel td { background: var(--bg-selected); }
+.chip.of-call { background: #0f2e1d; color: #4ade80; border-color: #1f6b3f; font-weight: 700; }
+.chip.of-put { background: #3a1420; color: #fb7185; border-color: #7f1d33; font-weight: 700; }
+.chip.of-mag { color: #c4b5fd; margin-left: 6px; font-size: 10px; }
+.of-hot { color: #f5c96b; font-weight: 700; }
+.of-tools { padding: 8px 12px 0; }

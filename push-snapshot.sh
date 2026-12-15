@@ -86,6 +86,27 @@ else
     FILES="$FILES data/smart-chart.json"
   fi
 fi
+# Options Flow (tools/build_options_flow.py -> data/options-flow.json, plus the
+# rolling baseline in data/options-flow-history.json). Free Yahoo Finance chains
+# via yfinance for the Mag 7 + Webull "Options" watchlist. Best-effort with a
+# time budget; a failure keeps the last good file and never blocks the push.
+if [ -f tools/build_options_flow.py ]; then
+  if timeout 280 python3 tools/build_options_flow.py && python3 - <<'PYOF'
+import json
+d = json.load(open("data/options-flow.json"))
+assert d.get("asOfET") and isinstance(d.get("tickers"), list) and d["tickers"]
+PYOF
+  then
+    :
+  else
+    echo "options-flow refresh failed; keeping the last good file" >&2
+  fi
+  if [ -f data/options-flow.json ] && python3 -c "import json;assert json.load(open('data/options-flow.json')).get('tickers')"; then
+    FILES="$FILES data/options-flow.json"
+    [ -f data/options-flow-history.json ] && FILES="$FILES data/options-flow-history.json"
+    [ -f data/options-flow-universe.json ] && FILES="$FILES data/options-flow-universe.json"
+  fi
+fi
 AS_OF=$(python3 - <<'PYASOF'
 import json
 from pathlib import Path
