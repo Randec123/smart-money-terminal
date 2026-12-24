@@ -1,58 +1,38 @@
 {
-  "asOfET": "2:24 PM ET, Dec 24, 2026",
-  "asOfISO": "2026-12-24T14:24:00-05:00",
+  "asOfET": "3:21 PM ET, Dec 24, 2026",
+  "asOfISO": "2026-12-24T15:21:00-05:00",
   "source": "GMGN Solana signed-in session capture",
   "nansenConnected": false,
   "notes": [
     "Nansen was not connected. smartWalletCount and kolCount are null so the UI shows an em dash; never write 0 to mean missing.",
     "Ages on smartFlows are computed from each wallet row's timestamp relative to the latest timestamp in the same 1h Smart Inflow API payload, so they are approximate.",
-    "The 1h trending list at capture was: freshnet / freshnet (JWD8...pump) MC $14.5K / +381.4% / holders 365 / vol $172K / top10 22% / insider 17% / sniper 0% (flags: 1%, 0.48%, 233/41.82%); Goon / Goon (5T5N...pump) MC $40.3K / +1.3K% / holders 1.9K / vol $124.1K / top10 11% / insider 7% / sniper 0% (flags: 3%, 0%, 1046/54.89%); APEWIRE / APEWIRE (4Ry2...pump) MC $64.3K / +3.8K% / holders 566 / vol $117.2K / top10 13% / insider 25% / sniper 0.4% (flags: 1%, 3.16%, CTO, 236/33.14%); Dream Begins / Dream Begins (57ab...pump) MC $62.4K / +250.2% / holders 995 / vol $53.3K / top10 2% / insider 43% / sniper 0% (flags: 0%, 0%, 35/7.29%); KEKMODE / KEKMODE (8E5f...pump) MC $129.1K / +1.9K% / holders 4.4K / vol $213.3K / top10 1% / insider 9% / sniper 0% (flags: 0%, 0.94%, 29/8.65%); cabals / cabals (8cT7...pump) MC $9.5K / +15.4% / holders 329 / vol $204.1K / top10 10% / insider 21% / sniper 0% (flags: 2%, 0%, 101/21.73%); SEALX / SEALX (7yHv...nvSu) MC $29.9K / +537.6% / holders 396 / vol $110.5K / top10 10% / insider 27% / sniper 0% (flags: 1%, 0%, CTO, 176/45.1%); SA / SA (ETFr...pump) MC $117.4K / +6.9K% / holders 3K / vol $247.4K / top10 0% / insider 7% / sniper 0% (flags: 0%, 0%, CTO, 155/19.37%); Santa / Santa (97om...pump) MC $32.7K / +57.1% / holders 711 / vol $11.1K / top10 39% / insider 73% / sniper 0% (flags: 0%, 29.72%, 111/3.75%); ANTC / ANTC (2gNg...pump) MC $214.1K / -5.3% / holders 8.7K / vol $137.5K / top10 1% / insider 8% / sniper 0% (flags: 0%, 0%, 179/22.15%). 1h changes that GMGN showed with a K (Goon +1.3K% = 1300, APEWIRE +3.8K% = 3800, KEKMODE +1.9K% = 1900, SA +6.9K% = 6900) are stored as 1300 / 3800 / 1900 / 6900, not the face value before K.",
+    "The 1h trending list at capture was: WICK / WICK (HtZH...pump) MC $35.8K / +2.1K% / holders 522 / vol $137.6K / top10 29% / insider 23% / sniper 0% (flags: 4%, 0%, CTO, 224/47.54%); APEWIRE / APEWIRE (4Ry2...pump) MC $66.2K / +77.6% / holders 989 / vol $426.1K / top10 7% / insider 19% / sniper 0.1% (flags: 3%, 0.21%, CTO, 334/37.86%); PPGN / PPGN (9VX8...pump) MC $7.7K / +353.3% / holders 149 / vol $110.4K / top10 28% / insider 21% / sniper 0.8% (flags: 6%, 3.74%, 74/27.66%); FROGBOY / FROGBOY (FQQC...vrW8) MC $40.7K / +1.7K% / holders 597 / vol $12.8K / top10 49% / insider 66% / sniper 0% (flags: 0%, 29.46%, 76/3.41%); XMASS / XMASS (tzj1...pump) MC $1.8K / +12.8% / holders 35 / vol $156.4K / top10 2% / insider 5% / sniper 0% (flags: 0%, 0%, 25/4%); eˣball / eˣball (HC2H...pump) MC $21.4K / +454.5% / holders 363 / vol $58.6K / top10 45% / insider 19% / sniper 0% (flags: 0%, 46.9%, 203/54.8%); GWBR / GWBR (Gxzi...pump) MC $3.8K / +134.5% / holders 116 / vol $71K / top10 7% / insider 33% / sniper 0% (flags: 3%, 0%, CTO, 32/11.37%); LEADER / LEADER (FvBY...pump) MC $5.2K / +215.8% / holders 116 / vol $44.7K / top10 25% / insider 17% / sniper 0.7% (flags: 3%, 2.88%, 56/23.23%); SPINE / SPINE (9DXU...pump) MC $31.8K / +1.1K% / holders 820 / vol $34.4K / top10 36% / insider 5% / sniper 0.1% (flags: 0%, 38.24%, 405/44.58%); IVG / IVG (5v5Y...YzYD) MC $2.5K / +47.2% / holders 353 / vol $101.1K / top10 6% / insider 14% / sniper 0% (flags: 10%, 0%, 71/14.71%). 1h changes that GMGN showed with a K (WICK +2.1K% = 2100, FROGBOY +1.7K% = 1700, SPINE +1.1K% = 1100) are stored as 2100 / 1700 / 1100, not the face value before K.",
     "Addresses for all 10 trending rows are the full mints from the signed-in trending_multichain API (trending-api.json, 200 response in the DevTools Network HAR of the monitor page, started 2026-12-09T17:16:39Z = 12:16 PM ET). No DOM table capture this run, so MC / 1h change / volume / holders and the Token Info percentages (insider = t10, top 10 = bdrr, sniper = rat) were taken from that same API payload and formatted the way GMGN displays them.",
-    "smartFlows are 1h per-wallet Smart Inflow card rows from the signed-in GMGN endpoint smartmoney_cards/cards/sol/1h (Monitor > Smart, 1h, https://gmgn.ai/monitor?chain=sol&tab=smartdegen), not the left-rail Smart Degen feed or Smart Net Inflow aggregates. The payload had 100 token cards and included every wallet row on each card, not only the rows visible in the virtualized board. usd is the signed 1h net inflow the API returned (net_inflow); some Sell All/Sell Partial rows are still positive (and a few First Buy/Buy More rows negative) because that column is 1h net, not the last fill. Action labels First Buy / Buy More / Sell All / Sell Partial were taken from the API side + is_open_or_close fields (buy+1, buy+0, sell+1, sell+0). 0 wallet rows were skipped for a missing action, address, or net inflow.",
+    "smartFlows are 1h per-wallet Smart Inflow card rows from the signed-in GMGN endpoint smartmoney_cards/cards/sol/1h (Monitor > Smart, 1h, https://gmgn.ai/monitor?chain=sol&tab=smartdegen), not the left-rail Smart Degen feed or Smart Net Inflow aggregates. The payload had 100 token cards and included every wallet row on each card, not only the rows visible in the virtualized board. usd is the signed 1h net inflow the API returned (net_inflow); some Sell All/Sell Partial rows are still positive (and a few First Buy/Buy More rows negative) because that column is 1h net, not the last fill. Action labels First Buy / Buy More / Sell All / Sell Partial were taken from the API side + is_open_or_close fields (buy+1, buy+0, sell+1, sell+0). 1 wallet rows were skipped for a missing action, address, or net inflow.",
     "walletFull (complete base58) was recorded from the API wallet_address field (the same full addresses GMGN exposes on wallet links). Wallet labels use a GMGN name/twitter/ENS label when the payload had one, otherwise the prefix...suffix abbreviation.",
     "Accumulation (multiple distinct smart wallets with First Buy and/or Buy More on the same token): none in this tape.",
     "Daily top-15 smart-degen wallet list was not recaptured (this is not the first 8 AM run of the day). data/gmgn-top-wallets.json remains the 8:18 AM ET, Dec 24, 2026 capture."
   ],
   "trending": [
     {
-      "address": "JWD8B7B8dV9NjRKRwK8JTrAQUgxvqVGJhURm4sDpump",
-      "name": "freshnet",
-      "symbol": "freshnet",
+      "address": "HtZH721jtGUkLtH8KPZt6ZSi8sMPLZupZwyE2zD7pump",
+      "name": "WICK",
+      "symbol": "WICK",
       "chain": "solana",
       "price": null,
-      "mc": 14500,
-      "chg1h": 381.4,
-      "vol1h": 172000,
-      "holders": 365,
-      "insiderPct": 17,
-      "top10Pct": 22,
+      "mc": 35800,
+      "chg1h": 2100,
+      "vol1h": 137600,
+      "holders": 522,
+      "insiderPct": 23,
+      "top10Pct": 29,
       "sniperPct": 0,
       "smartWalletCount": null,
       "kolCount": null,
-      "createdAt": "2026-12-24T19:14:28Z",
-      "createdTs": 1798139668,
-      "poolOpenedAt": "2026-12-24T19:14:28Z",
-      "poolOpenedTs": 1798139668
-    },
-    {
-      "address": "5T5NbzkdQFAVNt8W3C8smzBmeAp5z5UU7z23fMwnpump",
-      "name": "Goon",
-      "symbol": "Goon",
-      "chain": "solana",
-      "price": null,
-      "mc": 40300,
-      "chg1h": 1300,
-      "vol1h": 124100,
-      "holders": 1900,
-      "insiderPct": 7,
-      "top10Pct": 11,
-      "sniperPct": 0,
-      "smartWalletCount": null,
-      "kolCount": null,
-      "createdAt": "2026-12-24T19:05:45Z",
-      "createdTs": 1798139145,
-      "poolOpenedAt": "2026-12-24T19:05:45Z",
-      "poolOpenedTs": 1798139145
+      "createdAt": "2026-12-24T19:40:38Z",
+      "createdTs": 1798141238,
+      "poolOpenedAt": "2026-12-24T20:10:41Z",
+      "poolOpenedTs": 1798143041
     },
     {
       "address": "4Ry24RzachBnmC1U3qh4Z5pEmkfqrDRo9STT6WKapump",
@@ -60,13 +40,13 @@
       "symbol": "APEWIRE",
       "chain": "solana",
       "price": null,
-      "mc": 64300,
-      "chg1h": 3800,
-      "vol1h": 117200,
-      "holders": 566,
-      "insiderPct": 25,
-      "top10Pct": 13,
-      "sniperPct": 0.4,
+      "mc": 66200,
+      "chg1h": 77.6,
+      "vol1h": 426100,
+      "holders": 989,
+      "insiderPct": 19,
+      "top10Pct": 7,
+      "sniperPct": 0.1,
       "smartWalletCount": null,
       "kolCount": null,
       "createdAt": "2026-12-24T19:09:57Z",
@@ -75,207 +55,1015 @@
       "poolOpenedTs": 1798139897
     },
     {
-      "address": "57abRVYvKRqnE7EToUmVmxDBGnikaGayUDTgcQspump",
-      "name": "Dream Begins",
-      "symbol": "Dream Begins",
+      "address": "9VX8k6w79kjycNuDG3yA3iZaxuoLG4hP5U3NmJUepump",
+      "name": "PPGN",
+      "symbol": "PPGN",
       "chain": "solana",
       "price": null,
-      "mc": 62400,
-      "chg1h": 250.2,
-      "vol1h": 53300,
-      "holders": 995,
-      "insiderPct": 43,
+      "mc": 7700,
+      "chg1h": 353.3,
+      "vol1h": 110400,
+      "holders": 149,
+      "insiderPct": 21,
+      "top10Pct": 28,
+      "sniperPct": 0.8,
+      "smartWalletCount": null,
+      "kolCount": null,
+      "createdAt": "2026-12-24T20:09:55Z",
+      "createdTs": 1798142995,
+      "poolOpenedAt": "2026-12-24T20:09:55Z",
+      "poolOpenedTs": 1798142995
+    },
+    {
+      "address": "FQQCdVV7ddWquL8eheNH3k33SnrEjcNrWJZXFgDfvrW8",
+      "name": "FROGBOY",
+      "symbol": "FROGBOY",
+      "chain": "solana",
+      "price": null,
+      "mc": 40700,
+      "chg1h": 1700,
+      "vol1h": 12800,
+      "holders": 597,
+      "insiderPct": 66,
+      "top10Pct": 49,
+      "sniperPct": 0,
+      "smartWalletCount": null,
+      "kolCount": null,
+      "createdAt": "2026-12-24T20:12:36Z",
+      "createdTs": 1798143156,
+      "poolOpenedAt": "2026-12-24T20:12:36Z",
+      "poolOpenedTs": 1798143156
+    },
+    {
+      "address": "tzj1Dh6HnfkdzjxDMSWHEYR6JbLaXLynRNhJnimpump",
+      "name": "XMASS",
+      "symbol": "XMASS",
+      "chain": "solana",
+      "price": null,
+      "mc": 1800,
+      "chg1h": 12.8,
+      "vol1h": 156400,
+      "holders": 35,
+      "insiderPct": 5,
       "top10Pct": 2,
       "sniperPct": 0,
       "smartWalletCount": null,
       "kolCount": null,
-      "createdAt": "2026-12-24T18:39:56Z",
-      "createdTs": 1798137596,
-      "poolOpenedAt": "2026-12-24T18:39:56Z",
-      "poolOpenedTs": 1798137596
+      "createdAt": "2026-12-24T19:54:23Z",
+      "createdTs": 1798142063
     },
     {
-      "address": "8E5ffdtBsPtKWm9ehpCWcZZwSJcfT5LSXrJ8CSePpump",
-      "name": "KEKMODE",
-      "symbol": "KEKMODE",
+      "address": "HC2HtqKg3YUNgUMLHDEm3tRxP4H222x6rfdBtG2vpump",
+      "name": "eˣball",
+      "symbol": "eˣball",
       "chain": "solana",
       "price": null,
-      "mc": 129100,
-      "chg1h": 1900,
-      "vol1h": 213300,
-      "holders": 4400,
-      "insiderPct": 9,
-      "top10Pct": 1,
+      "mc": 21400,
+      "chg1h": 454.5,
+      "vol1h": 58600,
+      "holders": 363,
+      "insiderPct": 19,
+      "top10Pct": 45,
       "sniperPct": 0,
       "smartWalletCount": null,
       "kolCount": null,
-      "createdAt": "2026-12-24T19:04:13Z",
-      "createdTs": 1798139053,
-      "poolOpenedAt": "2026-12-24T19:04:13Z",
-      "poolOpenedTs": 1798139053
+      "createdAt": "2026-12-24T20:17:30Z",
+      "createdTs": 1798143450,
+      "poolOpenedAt": "2026-12-24T20:20:49Z",
+      "poolOpenedTs": 1798143649
     },
     {
-      "address": "8cT7Jefqs7WAibnkDo3HKu8N3FWwwQKZukz9NRAHpump",
-      "name": "cabals",
-      "symbol": "cabals",
+      "address": "GxzizrhBjwiryXEBm7jcy42T7PnUdrX2KniAmj1Qpump",
+      "name": "GWBR",
+      "symbol": "GWBR",
       "chain": "solana",
       "price": null,
-      "mc": 9500,
-      "chg1h": 15.4,
-      "vol1h": 204100,
-      "holders": 329,
-      "insiderPct": 21,
-      "top10Pct": 10,
+      "mc": 3800,
+      "chg1h": 134.5,
+      "vol1h": 71000,
+      "holders": 116,
+      "insiderPct": 33,
+      "top10Pct": 7,
       "sniperPct": 0,
       "smartWalletCount": null,
       "kolCount": null,
-      "createdAt": "2026-12-11T00:48:52Z",
-      "createdTs": 1796950132,
-      "poolOpenedAt": "2026-12-24T18:34:12Z",
-      "poolOpenedTs": 1798137252
+      "createdAt": "2026-12-24T19:50:44Z",
+      "createdTs": 1798141844,
+      "poolOpenedAt": "2026-12-24T20:00:08Z",
+      "poolOpenedTs": 1798142408
     },
     {
-      "address": "7yHvbLxa4NMpifPty4MKmJH78nkuTnKdUry9PfponvSu",
-      "name": "SEALX",
-      "symbol": "SEALX",
+      "address": "FvBYiViFzVv7MA3tu6PDpgQ13XFx6JJYheDwmTtwpump",
+      "name": "LEADER",
+      "symbol": "LEADER",
       "chain": "solana",
       "price": null,
-      "mc": 29900,
-      "chg1h": 537.6,
-      "vol1h": 110500,
-      "holders": 396,
-      "insiderPct": 27,
-      "top10Pct": 10,
+      "mc": 5200,
+      "chg1h": 215.8,
+      "vol1h": 44700,
+      "holders": 116,
+      "insiderPct": 17,
+      "top10Pct": 25,
+      "sniperPct": 0.7,
+      "smartWalletCount": null,
+      "kolCount": null,
+      "createdAt": "2026-12-24T20:12:13Z",
+      "createdTs": 1798143133
+    },
+    {
+      "address": "9DXUtpuCg1E7XqF8xPXN7YZZExthSfPP55fGCsJnpump",
+      "name": "SPINE",
+      "symbol": "SPINE",
+      "chain": "solana",
+      "price": null,
+      "mc": 31800,
+      "chg1h": 1100,
+      "vol1h": 34400,
+      "holders": 820,
+      "insiderPct": 5,
+      "top10Pct": 36,
+      "sniperPct": 0.1,
+      "smartWalletCount": null,
+      "kolCount": null,
+      "createdAt": "2026-12-24T20:19:30Z",
+      "createdTs": 1798143570,
+      "poolOpenedAt": "2026-12-24T20:19:30Z",
+      "poolOpenedTs": 1798143570
+    },
+    {
+      "address": "5v5YtTQ4Qvkngi5ERAzCTRAnEWMLABB9cLudFGWgYzYD",
+      "name": "IVG",
+      "symbol": "IVG",
+      "chain": "solana",
+      "price": null,
+      "mc": 2500,
+      "chg1h": 47.2,
+      "vol1h": 101100,
+      "holders": 353,
+      "insiderPct": 14,
+      "top10Pct": 6,
       "sniperPct": 0,
       "smartWalletCount": null,
       "kolCount": null,
-      "createdAt": "2026-12-24T19:00:16Z",
-      "createdTs": 1798138816,
-      "poolOpenedAt": "2026-12-24T19:00:16Z",
-      "poolOpenedTs": 1798138816
-    },
-    {
-      "address": "ETFrbEfEPmLiBVPNRDbRXYzDaLQrpqxDogkazWzspump",
-      "name": "SA",
-      "symbol": "SA",
-      "chain": "solana",
-      "price": null,
-      "mc": 117400,
-      "chg1h": 6900,
-      "vol1h": 247400,
-      "holders": 3000,
-      "insiderPct": 7,
-      "top10Pct": 0,
-      "sniperPct": 0,
-      "smartWalletCount": null,
-      "kolCount": null,
-      "createdAt": "2026-12-24T18:30:07Z",
-      "createdTs": 1798137007,
-      "poolOpenedAt": "2026-12-24T18:30:07Z",
-      "poolOpenedTs": 1798137007
-    },
-    {
-      "address": "97omWSW6F6q8HdXYP39KjgPwt6VMwxfChARokZFUpump",
-      "name": "Santa",
-      "symbol": "Santa",
-      "chain": "solana",
-      "price": null,
-      "mc": 32700,
-      "chg1h": 57.1,
-      "vol1h": 11100,
-      "holders": 711,
-      "insiderPct": 73,
-      "top10Pct": 39,
-      "sniperPct": 0,
-      "smartWalletCount": null,
-      "kolCount": null,
-      "createdAt": "2026-12-24T19:16:28Z",
-      "createdTs": 1798139788,
-      "poolOpenedAt": "2026-12-24T19:16:28Z",
-      "poolOpenedTs": 1798139788
-    },
-    {
-      "address": "2gNg3QxqGGWuGg7JvVJHD2sAJKqcgBcmtWKzgnhepump",
-      "name": "ANTC",
-      "symbol": "ANTC",
-      "chain": "solana",
-      "price": null,
-      "mc": 214100,
-      "chg1h": -5.3,
-      "vol1h": 137500,
-      "holders": 8700,
-      "insiderPct": 8,
-      "top10Pct": 1,
-      "sniperPct": 0,
-      "smartWalletCount": null,
-      "kolCount": null,
-      "createdAt": "2026-12-24T17:26:37Z",
-      "createdTs": 1798133197,
-      "poolOpenedAt": "2026-12-24T17:26:37Z",
-      "poolOpenedTs": 1798133197
+      "createdAt": "2026-12-24T19:25:45Z",
+      "createdTs": 1798140345,
+      "poolOpenedAt": "2026-12-24T19:25:45Z",
+      "poolOpenedTs": 1798140345
     }
   ],
   "smartFlows": [
     {
-      "wallet": "EJLR...ejr4",
-      "action": "Sell Partial",
-      "token": "ZECT",
-      "usd": 220.14604,
-      "age": "0s",
-      "tokenCaAbbrev": "699K...pump",
-      "walletFull": "EJLRQADWeHEXP7opHWzQE9EW511vqiindU19csdMejr4"
-    },
-    {
-      "wallet": "Fvg7...sB6e",
-      "action": "Sell Partial",
-      "token": "KEKMODE",
-      "usd": -1075.6371,
-      "age": "2s",
-      "tokenCaAbbrev": "8E5f...pump",
-      "walletFull": "Fvg7nexyiy9PtXrEfdrfHX55gzUxnXZC8UbhgtT9sB6e"
-    },
-    {
-      "wallet": "choo...cusx",
-      "action": "Sell All",
-      "token": "TOYS",
-      "usd": -0.48024254,
-      "age": "40s",
-      "tokenCaAbbrev": "CMfG...pump",
-      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
-    },
-    {
-      "wallet": "3g2F...PGy6",
+      "wallet": "D1ft...MUuF",
       "action": "Buy More",
-      "token": "JIMMY",
-      "usd": 184.90011,
-      "age": "51s",
-      "tokenCaAbbrev": "38M2...pump",
-      "walletFull": "3g2F7irx7NJwX5GJ97vAdohnyD6JGU5brKH4gJpwPGy6"
-    },
-    {
-      "wallet": "5nYx...X4Jn",
-      "action": "First Buy",
-      "token": "APEWIRE",
-      "usd": 49.414953,
-      "age": "1m",
-      "tokenCaAbbrev": "4Ry2...pump",
-      "walletFull": "5nYxRCYDsdzmzs5fpBgT2dv8LdSkycXFsyj67rqiX4Jn"
+      "token": "PLTRx",
+      "usd": 129.9965,
+      "age": "0s",
+      "tokenCaAbbrev": "XsoB...iAA4",
+      "walletFull": "D1ft36iYtPpF3GdR7V1fLsyw2QzuRKRe7r2zZWSVMUuF"
     },
     {
       "wallet": "7CLz...YWE5",
       "action": "First Buy",
-      "token": "BEL",
-      "usd": 83.219369,
-      "age": "1m",
-      "tokenCaAbbrev": "9LbB...ZZh9",
+      "token": "opium",
+      "usd": 81.520571,
+      "age": "11s",
+      "tokenCaAbbrev": "CyDg...zNrD",
       "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "choo...cusx",
+      "action": "First Buy",
+      "token": "Botfeed",
+      "usd": 80.804533,
+      "age": "20s",
+      "tokenCaAbbrev": "fWsE...pump",
+      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
+    },
+    {
+      "wallet": "BBXH...dgva",
+      "action": "First Buy",
+      "token": "Zurge",
+      "usd": 29.565432,
+      "age": "21s",
+      "tokenCaAbbrev": "Du6f...pump",
+      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "ZECTARDIO",
+      "usd": -81.653405,
+      "age": "29s",
+      "tokenCaAbbrev": "3ERK...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "378e...emrw",
+      "action": "Sell All",
+      "token": "ZECTARDIO",
+      "usd": -37.135715,
+      "age": "29s",
+      "tokenCaAbbrev": "3ERK...pump",
+      "walletFull": "378eQ9psZWUDDth2VJgr6dfzJ3nCdW7NM4NsX5PUemrw"
+    },
+    {
+      "wallet": "8zkg...sNsZ",
+      "action": "First Buy",
+      "token": "AI-02",
+      "usd": -3.2240039,
+      "age": "53s",
+      "tokenCaAbbrev": "GQND...pump",
+      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
+    },
+    {
+      "wallet": "378e...emrw",
+      "action": "Sell All",
+      "token": "TT",
+      "usd": -109.85973,
+      "age": "1m",
+      "tokenCaAbbrev": "4zyz...Eagc",
+      "walletFull": "378eQ9psZWUDDth2VJgr6dfzJ3nCdW7NM4NsX5PUemrw"
+    },
+    {
+      "wallet": "AybH...Je7u",
+      "action": "Sell Partial",
+      "token": "TWO",
+      "usd": -411.2102,
+      "age": "1m",
+      "tokenCaAbbrev": "7jHG...pump",
+      "walletFull": "AybH2JRhbNzPbvKmgd594nKuW5FS1nJZh5X7z1RDJe7u"
+    },
+    {
+      "wallet": "BBXH...dgva",
+      "action": "Sell Partial",
+      "token": "Zurge",
+      "usd": 59.142922,
+      "age": "1m",
+      "tokenCaAbbrev": "2wfz...pump",
+      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "NICHOLAS",
+      "usd": 52.541634,
+      "age": "2m",
+      "tokenCaAbbrev": "Cy5L...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "D1ft...MUuF",
+      "action": "Sell All",
+      "token": "eˣball",
+      "usd": -5.1154034,
+      "age": "3m",
+      "tokenCaAbbrev": "HC2H...pump",
+      "walletFull": "D1ft36iYtPpF3GdR7V1fLsyw2QzuRKRe7r2zZWSVMUuF"
+    },
+    {
+      "wallet": "BEH8...t9gG",
+      "action": "Sell All",
+      "token": "WICK",
+      "usd": -19.151147,
+      "age": "3m",
+      "tokenCaAbbrev": "HtZH...pump",
+      "walletFull": "BEH8mjib9HmfhHZNghp3n3H4sSyRJKgY3oN1wNAwt9gG"
+    },
+    {
+      "wallet": "D1ft...MUuF",
+      "action": "Sell All",
+      "token": "WICK",
+      "usd": -10.159713,
+      "age": "37m",
+      "tokenCaAbbrev": "HtZH...pump",
+      "walletFull": "D1ft36iYtPpF3GdR7V1fLsyw2QzuRKRe7r2zZWSVMUuF"
+    },
+    {
+      "wallet": "qzzz...DpBN",
+      "action": "First Buy",
+      "token": "PPGN",
+      "usd": 408.61333,
+      "age": "3m",
+      "tokenCaAbbrev": "9VX8...pump",
+      "walletFull": "qzzz1t5KLzeXqwQooh7pH1ADJoq2xRKQxT7gaLfDpBN"
+    },
+    {
+      "wallet": "8tud...vLd3",
+      "action": "Sell Partial",
+      "token": "PPGN",
+      "usd": -107.55477,
+      "age": "3m",
+      "tokenCaAbbrev": "9VX8...pump",
+      "walletFull": "8tudvncUujp6WRTxFrAPbie5Z1MMYR5u9AFMf1UJvLd3"
+    },
+    {
+      "wallet": "D1ft...MUuF",
+      "action": "Sell All",
+      "token": "PPGN",
+      "usd": -21.913657,
+      "age": "9m",
+      "tokenCaAbbrev": "9VX8...pump",
+      "walletFull": "D1ft36iYtPpF3GdR7V1fLsyw2QzuRKRe7r2zZWSVMUuF"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "Yobu",
+      "usd": -14.792034,
+      "age": "3m",
+      "tokenCaAbbrev": "4RF2...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "choo...cusx",
+      "action": "Sell All",
+      "token": "boids",
+      "usd": -14.334947,
+      "age": "3m",
+      "tokenCaAbbrev": "8sQj...pump",
+      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
+    },
+    {
+      "wallet": "6imb...eZz5",
+      "action": "First Buy",
+      "token": "SANTA",
+      "usd": 39.738246,
+      "age": "6m",
+      "tokenCaAbbrev": "3JHr...pump",
+      "walletFull": "6imbqrciEHpWuMjxGPJgKqc9BG9UdeByDAbiprq8eZz5"
+    },
+    {
+      "wallet": "6imb...eZz5",
+      "action": "Buy More",
+      "token": "SPYx",
+      "usd": 39.748159,
+      "age": "6m",
+      "tokenCaAbbrev": "XsoC...DF2W",
+      "walletFull": "6imbqrciEHpWuMjxGPJgKqc9BG9UdeByDAbiprq8eZz5"
+    },
+    {
+      "wallet": "8zkg...sNsZ",
+      "action": "First Buy",
+      "token": "LEAR",
+      "usd": 239.28655,
+      "age": "6m",
+      "tokenCaAbbrev": "6dC6...pump",
+      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "RTC",
+      "usd": 1.3987889,
+      "age": "6m",
+      "tokenCaAbbrev": "58Da...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "8zkg...sNsZ",
+      "action": "First Buy",
+      "token": "ZECT",
+      "usd": 531.08122,
+      "age": "6m",
+      "tokenCaAbbrev": "699K...pump",
+      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
+    },
+    {
+      "wallet": "EJLR...ejr4",
+      "action": "Sell Partial",
+      "token": "ZECT",
+      "usd": -639.04384,
+      "age": "55m",
+      "tokenCaAbbrev": "699K...pump",
+      "walletFull": "EJLRQADWeHEXP7opHWzQE9EW511vqiindU19csdMejr4"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "솔라나",
+      "usd": 19.404188,
+      "age": "6m",
+      "tokenCaAbbrev": "3L7q...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "AUAI",
+      "usd": -0.26933033,
+      "age": "7m",
+      "tokenCaAbbrev": "ETe5...92Y9",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "BBXH...dgva",
+      "action": "First Buy",
+      "token": "Zurge",
+      "usd": 58.982716,
+      "age": "8m",
+      "tokenCaAbbrev": "CEir...pump",
+      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "Vodka",
+      "usd": -76.979093,
+      "age": "11m",
+      "tokenCaAbbrev": "2EQK...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "6GBk...cGRX",
+      "action": "Sell All",
+      "token": "PCP",
+      "usd": -3.6200394,
+      "age": "11m",
+      "tokenCaAbbrev": "4eTp...pump",
+      "walletFull": "6GBk14gE2FJ4pqNzGAtCruaHzENyD2bYcbJgcsCacGRX"
+    },
+    {
+      "wallet": "ABjY...PiM1",
+      "action": "Buy More",
+      "token": "OOPS",
+      "usd": 1066.0518,
+      "age": "12m",
+      "tokenCaAbbrev": "D2EH...ZHtH",
+      "walletFull": "ABjY8hua5cD4Epefxvp92kqPLe8S3iyuuLMonyfFPiM1"
+    },
+    {
+      "wallet": "DVKE...UreV",
+      "action": "Sell Partial",
+      "token": "OOPS",
+      "usd": -1177.0159,
+      "age": "41m",
+      "tokenCaAbbrev": "D2EH...ZHtH",
+      "walletFull": "DVKESkKizS4WS5iKXxBjjbaaWggrR5qXY5is1uu8UreV"
+    },
+    {
+      "wallet": "BBXH...dgva",
+      "action": "Sell All",
+      "token": "HUNCH",
+      "usd": -22.261891,
+      "age": "12m",
+      "tokenCaAbbrev": "DLr6...skoH",
+      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
+    },
+    {
+      "wallet": "EtZW...Dyre",
+      "action": "Sell All",
+      "token": "Blood Sol",
+      "usd": -125.59127,
+      "age": "13m",
+      "tokenCaAbbrev": "DHQb...pump",
+      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "AVA",
+      "usd": 2.4514912,
+      "age": "13m",
+      "tokenCaAbbrev": "BeVM...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "3g2F...PGy6",
+      "action": "Sell Partial",
+      "token": "OBLIT",
+      "usd": 313.43435,
+      "age": "13m",
+      "tokenCaAbbrev": "6tnF...rKgR",
+      "walletFull": "3g2F7irx7NJwX5GJ97vAdohnyD6JGU5brKH4gJpwPGy6"
+    },
+    {
+      "wallet": "BEH8...t9gG",
+      "action": "Sell All",
+      "token": "GWBR",
+      "usd": 12.731807,
+      "age": "14m",
+      "tokenCaAbbrev": "Gxzi...pump",
+      "walletFull": "BEH8mjib9HmfhHZNghp3n3H4sSyRJKgY3oN1wNAwt9gG"
+    },
+    {
+      "wallet": "8zkg...sNsZ",
+      "action": "Sell All",
+      "token": "APEWIRE",
+      "usd": -15.612748,
+      "age": "14m",
+      "tokenCaAbbrev": "4Ry2...pump",
+      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
+    },
+    {
+      "wallet": "5nYx...X4Jn",
+      "action": "Sell All",
+      "token": "APEWIRE",
+      "usd": -13.752136,
+      "age": "55m",
+      "tokenCaAbbrev": "4Ry2...pump",
+      "walletFull": "5nYxRCYDsdzmzs5fpBgT2dv8LdSkycXFsyj67rqiX4Jn"
+    },
+    {
+      "wallet": "7nW6...ryg9",
+      "action": "First Buy",
+      "token": "PELICAN",
+      "usd": 148.15323,
+      "age": "14m",
+      "tokenCaAbbrev": "AAR6...9cZq",
+      "walletFull": "7nW67YpWyTD4YfoXe6j1oD5QRkocPpMVzCqq5bHTryg9"
+    },
+    {
+      "wallet": "7nW6...ryg9",
+      "action": "Buy More",
+      "token": "FRONTIER",
+      "usd": 149.5033,
+      "age": "14m",
+      "tokenCaAbbrev": "58Qy...fUhZ",
+      "walletFull": "7nW67YpWyTD4YfoXe6j1oD5QRkocPpMVzCqq5bHTryg9"
+    },
+    {
+      "wallet": "7B7J...7hJi",
+      "action": "Sell Partial",
+      "token": "FRONTIER",
+      "usd": -19.596136,
+      "age": "38m",
+      "tokenCaAbbrev": "58Qy...fUhZ",
+      "walletFull": "7B7Jzhas4ZzJmY9KV961pEsFkzWc7jWWwgd1qJDc7hJi"
+    },
+    {
+      "wallet": "5iw4...REb5",
+      "action": "Sell Partial",
+      "token": "FRONTIER",
+      "usd": -6.87445,
+      "age": "39m",
+      "tokenCaAbbrev": "58Qy...fUhZ",
+      "walletFull": "5iw4FDt1RKqf1FfayMLN8QFjq7MtDJpcN97r2gxuREb5"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "mameshiba",
+      "usd": -39.647074,
+      "age": "15m",
+      "tokenCaAbbrev": "5iRq...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "6N9G...ufuE",
+      "action": "Buy More",
+      "token": "DOUGH",
+      "usd": 702.84357,
+      "age": "16m",
+      "tokenCaAbbrev": "H9ya...uFKZ",
+      "walletFull": "6N9GrxaJoxzxjsBvRAa5UVDEmWHz3PvNjsjqqVzaufuE"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "Treeman",
+      "usd": 88.124313,
+      "age": "16m",
+      "tokenCaAbbrev": "E5Cr...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "3BCD...Kgzr",
+      "action": "Sell All",
+      "token": "rock",
+      "usd": -12.76209,
+      "age": "17m",
+      "tokenCaAbbrev": "okQV...pump",
+      "walletFull": "3BCDhKebpmpFJQSH46Ns4xEP3wfqEbLuJTM9EBEgKgzr"
+    },
+    {
+      "wallet": "3BCD...Kgzr",
+      "action": "Sell Partial",
+      "token": "SPCX",
+      "usd": -10.320159,
+      "age": "17m",
+      "tokenCaAbbrev": "SPCX...imGb",
+      "walletFull": "3BCDhKebpmpFJQSH46Ns4xEP3wfqEbLuJTM9EBEgKgzr"
+    },
+    {
+      "wallet": "6GBk...cGRX",
+      "action": "Sell Partial",
+      "token": "SPCX",
+      "usd": -32.492852,
+      "age": "20m",
+      "tokenCaAbbrev": "SPCX...imGb",
+      "walletFull": "6GBk14gE2FJ4pqNzGAtCruaHzENyD2bYcbJgcsCacGRX"
+    },
+    {
+      "wallet": "5nYx...X4Jn",
+      "action": "Buy More",
+      "token": "SPCX",
+      "usd": -9.017158,
+      "age": "21m",
+      "tokenCaAbbrev": "SPCX...imGb",
+      "walletFull": "5nYxRCYDsdzmzs5fpBgT2dv8LdSkycXFsyj67rqiX4Jn"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "PoE2",
+      "usd": -72.86931,
+      "age": "17m",
+      "tokenCaAbbrev": "4psH...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "STUCKMUN",
+      "usd": 63.730459,
+      "age": "18m",
+      "tokenCaAbbrev": "AYL3...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "Ollie",
+      "usd": -62.488206,
+      "age": "18m",
+      "tokenCaAbbrev": "CpXB...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "GOKU",
+      "usd": 41.993189,
+      "age": "19m",
+      "tokenCaAbbrev": "9eVf...b5Yr",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "$PASS",
+      "usd": -12.148241,
+      "age": "19m",
+      "tokenCaAbbrev": "8Y2x...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "fuck",
+      "usd": 75.485149,
+      "age": "19m",
+      "tokenCaAbbrev": "4tE4...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "choo...cusx",
+      "action": "Sell All",
+      "token": "FOMO",
+      "usd": -11.245297,
+      "age": "20m",
+      "tokenCaAbbrev": "2ATg...pump",
+      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
+    },
+    {
+      "wallet": "6GBk...cGRX",
+      "action": "Sell All",
+      "token": "TON",
+      "usd": -35.168196,
+      "age": "20m",
+      "tokenCaAbbrev": "CWxQ...pump",
+      "walletFull": "6GBk14gE2FJ4pqNzGAtCruaHzENyD2bYcbJgcsCacGRX"
+    },
+    {
+      "wallet": "5nYx...X4Jn",
+      "action": "Buy More",
+      "token": "TON",
+      "usd": 3.9335515,
+      "age": "21m",
+      "tokenCaAbbrev": "CWxQ...pump",
+      "walletFull": "5nYxRCYDsdzmzs5fpBgT2dv8LdSkycXFsyj67rqiX4Jn"
+    },
+    {
+      "wallet": "5nYx...X4Jn",
+      "action": "Sell All",
+      "token": "Tetsuomas",
+      "usd": -28.797826,
+      "age": "20m",
+      "tokenCaAbbrev": "9B7o...pump",
+      "walletFull": "5nYxRCYDsdzmzs5fpBgT2dv8LdSkycXFsyj67rqiX4Jn"
+    },
+    {
+      "wallet": "5nYx...X4Jn",
+      "action": "Sell Partial",
+      "token": "AgenC",
+      "usd": -28.329281,
+      "age": "20m",
+      "tokenCaAbbrev": "5yC9...pump",
+      "walletFull": "5nYxRCYDsdzmzs5fpBgT2dv8LdSkycXFsyj67rqiX4Jn"
+    },
+    {
+      "wallet": "3BCD...Kgzr",
+      "action": "Sell All",
+      "token": "Coalmas",
+      "usd": 19.474353,
+      "age": "21m",
+      "tokenCaAbbrev": "Fn2G...Q7nu",
+      "walletFull": "3BCDhKebpmpFJQSH46Ns4xEP3wfqEbLuJTM9EBEgKgzr"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "Giftmas",
+      "usd": -2.0204974,
+      "age": "21m",
+      "tokenCaAbbrev": "ECCW...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "MM",
+      "usd": 41.892491,
+      "age": "22m",
+      "tokenCaAbbrev": "7i89...gdEF",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "8zkg...sNsZ",
+      "action": "Sell All",
+      "token": "disastra",
+      "usd": -114.15926,
+      "age": "22m",
+      "tokenCaAbbrev": "wK2c...pump",
+      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
+    },
+    {
+      "wallet": "BBXH...dgva",
+      "action": "Sell All",
+      "token": "GIFT",
+      "usd": -11.534378,
+      "age": "23m",
+      "tokenCaAbbrev": "BGUd...pump",
+      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
+    },
+    {
+      "wallet": "6N9G...ufuE",
+      "action": "Sell Partial",
+      "token": "Jesus",
+      "usd": -337.33113,
+      "age": "25m",
+      "tokenCaAbbrev": "4nud...pump",
+      "walletFull": "6N9GrxaJoxzxjsBvRAa5UVDEmWHz3PvNjsjqqVzaufuE"
+    },
+    {
+      "wallet": "wNWG...K9fg",
+      "action": "Sell All",
+      "token": "贵宝",
+      "usd": -269.23433,
+      "age": "27m",
+      "tokenCaAbbrev": "zY1M...pump",
+      "walletFull": "wNWGrof1RfgMwSBN8mmUWMBGtNehkLosVGBBimXK9fg"
+    },
+    {
+      "wallet": "7Q8r...TpTs",
+      "action": "Sell All",
+      "token": "OPENAI",
+      "usd": -155.11018,
+      "age": "27m",
+      "tokenCaAbbrev": "6oEv...af1B",
+      "walletFull": "7Q8rvHKi1brA49epwVyinrqX6rMKZxZqW1FoUgpXTpTs"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "ABDUL",
+      "usd": 65.675134,
+      "age": "28m",
+      "tokenCaAbbrev": "G1ev...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "choo...cusx",
+      "action": "Sell All",
+      "token": "Thor",
+      "usd": -9.767899,
+      "age": "28m",
+      "tokenCaAbbrev": "F7eR...pump",
+      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "COHI",
+      "usd": 40.82706,
+      "age": "28m",
+      "tokenCaAbbrev": "F9b8...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "D1ft...MUuF",
+      "action": "Sell All",
+      "token": "f/R00m",
+      "usd": 11.194377,
+      "age": "29m",
+      "tokenCaAbbrev": "5Kts...pump",
+      "walletFull": "D1ft36iYtPpF3GdR7V1fLsyw2QzuRKRe7r2zZWSVMUuF"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "REC",
+      "usd": 55.255217,
+      "age": "30m",
+      "tokenCaAbbrev": "2BEo...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "Uncensored",
+      "usd": 39.845005,
+      "age": "32m",
+      "tokenCaAbbrev": "BP7z...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "BBXH...dgva",
+      "action": "Sell All",
+      "token": "Sber-Chan",
+      "usd": -22.705188,
+      "age": "33m",
+      "tokenCaAbbrev": "7GnU...pump",
+      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
+    },
+    {
+      "wallet": "BBXH...dgva",
+      "action": "Sell All",
+      "token": "PHANTA",
+      "usd": -54.800759,
+      "age": "33m",
+      "tokenCaAbbrev": "4HJG...pump",
+      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
+    },
+    {
+      "wallet": "BBXH...dgva",
+      "action": "Sell All",
+      "token": "Crowdcade",
+      "usd": 79.044238,
+      "age": "34m",
+      "tokenCaAbbrev": "AsDU...pump",
+      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
+    },
+    {
+      "wallet": "6imb...eZz5",
+      "action": "First Buy",
+      "token": "pode",
+      "usd": 40.018071,
+      "age": "34m",
+      "tokenCaAbbrev": "8VWH...pump",
+      "walletFull": "6imbqrciEHpWuMjxGPJgKqc9BG9UdeByDAbiprq8eZz5"
+    },
+    {
+      "wallet": "6imb...eZz5",
+      "action": "Buy More",
+      "token": "cbBTC",
+      "usd": 40.02687,
+      "age": "34m",
+      "tokenCaAbbrev": "cbbt...iMij",
+      "walletFull": "6imbqrciEHpWuMjxGPJgKqc9BG9UdeByDAbiprq8eZz5"
+    },
+    {
+      "wallet": "8zkg...sNsZ",
+      "action": "First Buy",
+      "token": "JESUS",
+      "usd": -25.545652,
+      "age": "34m",
+      "tokenCaAbbrev": "5gXk...pump",
+      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
+    },
+    {
+      "wallet": "BBXH...dgva",
+      "action": "First Buy",
+      "token": "GRINCH",
+      "usd": 221.67165,
+      "age": "36m",
+      "tokenCaAbbrev": "5y1Y...vaw6",
+      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
+    },
+    {
+      "wallet": "8zkg...sNsZ",
+      "action": "Sell All",
+      "token": "bankrupt",
+      "usd": -58.153924,
+      "age": "36m",
+      "tokenCaAbbrev": "AbBk...pump",
+      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
+    },
+    {
+      "wallet": "choo...cusx",
+      "action": "Sell All",
+      "token": "0772",
+      "usd": -32.131903,
+      "age": "38m",
+      "tokenCaAbbrev": "AdhE...WrHB",
+      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
+    },
+    {
+      "wallet": "7B7J...7hJi",
+      "action": "Sell Partial",
+      "token": "DARWIN",
+      "usd": -19.395657,
+      "age": "38m",
+      "tokenCaAbbrev": "8KCb...HSNi",
+      "walletFull": "7B7Jzhas4ZzJmY9KV961pEsFkzWc7jWWwgd1qJDc7hJi"
+    },
+    {
+      "wallet": "5iw4...REb5",
+      "action": "Sell All",
+      "token": "DARWIN",
+      "usd": -7.15965,
+      "age": "39m",
+      "tokenCaAbbrev": "8KCb...HSNi",
+      "walletFull": "5iw4FDt1RKqf1FfayMLN8QFjq7MtDJpcN97r2gxuREb5"
+    },
+    {
+      "wallet": "6imb...eZz5",
+      "action": "First Buy",
+      "token": "Pagents",
+      "usd": 39.531543,
+      "age": "40m",
+      "tokenCaAbbrev": "7jw7...pump",
+      "walletFull": "6imbqrciEHpWuMjxGPJgKqc9BG9UdeByDAbiprq8eZz5"
+    },
+    {
+      "wallet": "D1ft...MUuF",
+      "action": "Sell All",
+      "token": "IVG",
+      "usd": -104.83699,
+      "age": "40m",
+      "tokenCaAbbrev": "5v5Y...YzYD",
+      "walletFull": "D1ft36iYtPpF3GdR7V1fLsyw2QzuRKRe7r2zZWSVMUuF"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "First Buy",
+      "token": "PS2",
+      "usd": 80.261508,
+      "age": "40m",
+      "tokenCaAbbrev": "GBrU...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "37Xk...yTzg",
+      "action": "First Buy",
+      "token": "UNBROKEN",
+      "usd": 14.986824,
+      "age": "41m",
+      "tokenCaAbbrev": "6WUb...pump",
+      "walletFull": "37Xk6krsEGnmmGyDWZjFfwqe1NPpz3jtYLbWppG4yTzg"
+    },
+    {
+      "wallet": "8zkg...sNsZ",
+      "action": "Sell All",
+      "token": "GOKU",
+      "usd": -89.743381,
+      "age": "41m",
+      "tokenCaAbbrev": "81Li...pump",
+      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
+    },
+    {
+      "wallet": "7CLz...YWE5",
+      "action": "Sell All",
+      "token": "TRF",
+      "usd": -16.26979,
+      "age": "42m",
+      "tokenCaAbbrev": "47oa...pump",
+      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+    },
+    {
+      "wallet": "378e...emrw",
+      "action": "Sell All",
+      "token": "TRENCHES",
+      "usd": -109.39658,
+      "age": "42m",
+      "tokenCaAbbrev": "HLSZ...MihQ",
+      "walletFull": "378eQ9psZWUDDth2VJgr6dfzJ3nCdW7NM4NsX5PUemrw"
+    },
+    {
+      "wallet": "choo...cusx",
+      "action": "Sell All",
+      "token": "claude",
+      "usd": -21.82734,
+      "age": "45m",
+      "tokenCaAbbrev": "BNRA...pump",
+      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
     },
     {
       "wallet": "2NUr...1iUS",
       "action": "Sell All",
       "token": "claude",
-      "usd": -54.287066,
-      "age": "1m",
+      "usd": -63.019036,
+      "age": "45m",
       "tokenCaAbbrev": "BNRA...pump",
       "walletFull": "2NUrQm9WX5oLD3FHS7cCSPaiyowrKKeVWBZ8ZE4g1iUS"
     },
@@ -284,7 +1072,7 @@
       "action": "Sell All",
       "token": "claude",
       "usd": -4.2893012,
-      "age": "2m",
+      "age": "59m",
       "tokenCaAbbrev": "BNRA...pump",
       "walletFull": "BEH8mjib9HmfhHZNghp3n3H4sSyRJKgY3oN1wNAwt9gG"
     },
@@ -293,999 +1081,180 @@
       "action": "Sell All",
       "token": "claude",
       "usd": -31.22401,
-      "age": "2m",
+      "age": "59m",
       "tokenCaAbbrev": "BNRA...pump",
       "walletFull": "ABjY8hua5cD4Epefxvp92kqPLe8S3iyuuLMonyfFPiM1"
     },
     {
-      "wallet": "choo...cusx",
-      "action": "Sell All",
-      "token": "claude",
-      "usd": -36.855351,
-      "age": "6m",
-      "tokenCaAbbrev": "BNRA...pump",
-      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
+      "wallet": "DVKE...UreV",
+      "action": "Buy More",
+      "token": "総",
+      "usd": 126.18267,
+      "age": "45m",
+      "tokenCaAbbrev": "HBo4...pump",
+      "walletFull": "DVKESkKizS4WS5iKXxBjjbaaWggrR5qXY5is1uu8UreV"
     },
     {
-      "wallet": "7CLz...YWE5",
+      "wallet": "BEH8...t9gG",
       "action": "Sell All",
-      "token": "claude",
-      "usd": -53.632507,
-      "age": "10m",
-      "tokenCaAbbrev": "BNRA...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
+      "token": "claudechain",
+      "usd": -5.1142017,
+      "age": "45m",
+      "tokenCaAbbrev": "HNnM...pump",
+      "walletFull": "BEH8mjib9HmfhHZNghp3n3H4sSyRJKgY3oN1wNAwt9gG"
+    },
+    {
+      "wallet": "D9Ui...q6LS",
+      "action": "Sell All",
+      "token": "claudechain",
+      "usd": -35.29119,
+      "age": "48m",
+      "tokenCaAbbrev": "HNnM...pump",
+      "walletFull": "D9UiteKBjbVp8UYGRSKi4fJRsXYp8Csk7zcrnaCvq6LS"
+    },
+    {
+      "wallet": "BBXH...dgva",
+      "action": "Buy More",
+      "token": "KEKIUS",
+      "usd": 119.49968,
+      "age": "50m",
+      "tokenCaAbbrev": "FrGo...sbYo",
+      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
+    },
+    {
+      "wallet": "BBXH...dgva",
+      "action": "Buy More",
+      "token": "SPCXx",
+      "usd": 119.52,
+      "age": "50m",
+      "tokenCaAbbrev": "Xs3o...qpH8",
+      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
+    },
+    {
+      "wallet": "37Xk...yTzg",
+      "action": "Sell Partial",
+      "token": "ANTFUN",
+      "usd": -54.22453,
+      "age": "51m",
+      "tokenCaAbbrev": "CWZ6...4cMt",
+      "walletFull": "37Xk6krsEGnmmGyDWZjFfwqe1NPpz3jtYLbWppG4yTzg"
+    },
+    {
+      "wallet": "37Xk...yTzg",
+      "action": "Sell All",
+      "token": "LUCKY99",
+      "usd": -54.224529,
+      "age": "51m",
+      "tokenCaAbbrev": "6sXz...Kgan",
+      "walletFull": "37Xk6krsEGnmmGyDWZjFfwqe1NPpz3jtYLbWppG4yTzg"
+    },
+    {
+      "wallet": "Fvg7...sB6e",
+      "action": "Sell All",
+      "token": "KEKMODE",
+      "usd": -1277.3073,
+      "age": "51m",
+      "tokenCaAbbrev": "8E5f...pump",
+      "walletFull": "Fvg7nexyiy9PtXrEfdrfHX55gzUxnXZC8UbhgtT9sB6e"
     },
     {
       "wallet": "8zkg...sNsZ",
-      "action": "Sell All",
-      "token": "JESUS",
-      "usd": -155.65583,
-      "age": "2m",
-      "tokenCaAbbrev": "5gXk...pump",
-      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
-    },
-    {
-      "wallet": "7nW6...ryg9",
-      "action": "Sell All",
-      "token": "JESUS",
-      "usd": -43.006894,
-      "age": "56m",
-      "tokenCaAbbrev": "5gXk...pump",
-      "walletFull": "7nW67YpWyTD4YfoXe6j1oD5QRkocPpMVzCqq5bHTryg9"
-    },
-    {
-      "wallet": "8zkg...sNsZ",
-      "action": "Sell All",
-      "token": "SCS",
-      "usd": -14.940066,
-      "age": "2m",
-      "tokenCaAbbrev": "C5pN...SoLC",
-      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
-    },
-    {
-      "wallet": "5yvG...9mGi",
-      "action": "Sell All",
-      "token": "COLD",
-      "usd": -0.317015,
-      "age": "2m",
-      "tokenCaAbbrev": "84ko...dare",
-      "walletFull": "5yvGadJjiEvvNAWgmCQPHRm7Ni4wBqsaqeECToCV9mGi"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "First Buy",
-      "token": "PUMPBOOK",
-      "usd": 77.329414,
-      "age": "3m",
-      "tokenCaAbbrev": "B5hL...book",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "choo...cusx",
       "action": "Sell All",
       "token": "Battles",
-      "usd": -4.854787,
-      "age": "4m",
+      "usd": -160.32777,
+      "age": "51m",
       "tokenCaAbbrev": "GxBD...pump",
-      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
-    },
-    {
-      "wallet": "6N9G...ufuE",
-      "action": "Sell Partial",
-      "token": "DOUGH",
-      "usd": -121.73414,
-      "age": "5m",
-      "tokenCaAbbrev": "H9ya...uFKZ",
-      "walletFull": "6N9GrxaJoxzxjsBvRAa5UVDEmWHz3PvNjsjqqVzaufuE"
+      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
     },
     {
       "wallet": "D1ft...MUuF",
       "action": "Sell All",
-      "token": "BOT",
-      "usd": 13.981732,
-      "age": "5m",
-      "tokenCaAbbrev": "BoTx...6d8T",
+      "token": "freshnet",
+      "usd": -13.908814,
+      "age": "52m",
+      "tokenCaAbbrev": "JWD8...pump",
       "walletFull": "D1ft36iYtPpF3GdR7V1fLsyw2QzuRKRe7r2zZWSVMUuF"
+    },
+    {
+      "wallet": "D1ft...MUuF",
+      "action": "Sell Partial",
+      "token": "ANT",
+      "usd": -12.073465,
+      "age": "52m",
+      "tokenCaAbbrev": "ANTB...AyNe",
+      "walletFull": "D1ft36iYtPpF3GdR7V1fLsyw2QzuRKRe7r2zZWSVMUuF"
+    },
+    {
+      "wallet": "EtZW...Dyre",
+      "action": "Buy More",
+      "token": "tap",
+      "usd": 14.753123,
+      "age": "52m",
+      "tokenCaAbbrev": "3QRc...pump",
+      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
+    },
+    {
+      "wallet": "EtZW...Dyre",
+      "action": "Buy More",
+      "token": "TSLAx",
+      "usd": 14.944047,
+      "age": "52m",
+      "tokenCaAbbrev": "XsDo...HzoB",
+      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
     },
     {
       "wallet": "8zkg...sNsZ",
       "action": "Sell All",
-      "token": "bankrupt",
-      "usd": 51.964679,
-      "age": "6m",
-      "tokenCaAbbrev": "AbBk...pump",
+      "token": "ANTG",
+      "usd": -273.88777,
+      "age": "53m",
+      "tokenCaAbbrev": "HP6b...pump",
       "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
     },
     {
-      "wallet": "2NUr...1iUS",
-      "action": "Sell All",
-      "token": "bankrupt",
-      "usd": 15.188584,
-      "age": "31m",
-      "tokenCaAbbrev": "AbBk...pump",
-      "walletFull": "2NUrQm9WX5oLD3FHS7cCSPaiyowrKKeVWBZ8ZE4g1iUS"
-    },
-    {
-      "wallet": "ABjY...PiM1",
-      "action": "Sell All",
-      "token": "bankrupt",
-      "usd": -167.11197,
-      "age": "33m",
-      "tokenCaAbbrev": "AbBk...pump",
-      "walletFull": "ABjY8hua5cD4Epefxvp92kqPLe8S3iyuuLMonyfFPiM1"
-    },
-    {
-      "wallet": "choo...cusx",
-      "action": "Sell All",
-      "token": "DSMC",
-      "usd": 0.833329,
-      "age": "6m",
-      "tokenCaAbbrev": "38LM...pump",
-      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
-    },
-    {
       "wallet": "7CLz...YWE5",
-      "action": "First Buy",
-      "token": "waged",
-      "usd": 40.983883,
-      "age": "7m",
-      "tokenCaAbbrev": "Gjpy...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "First Buy",
-      "token": "PAPER",
-      "usd": 38.091715,
-      "age": "8m",
-      "tokenCaAbbrev": "3LxE...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "First Buy",
-      "token": "Poppy",
-      "usd": 34.468099,
-      "age": "8m",
-      "tokenCaAbbrev": "Ay4q...LYC2",
+      "action": "Sell All",
+      "token": "RIZZMAS",
+      "usd": -77.332447,
+      "age": "55m",
+      "tokenCaAbbrev": "6J3A...pump",
       "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
     },
     {
       "wallet": "EJLR...ejr4",
       "action": "Sell Partial",
       "token": "ZEC",
-      "usd": 281.70355,
-      "age": "8m",
+      "usd": -98.084014,
+      "age": "55m",
       "tokenCaAbbrev": "A7bd...QXaS",
+      "walletFull": "EJLRQADWeHEXP7opHWzQE9EW511vqiindU19csdMejr4"
+    },
+    {
+      "wallet": "EJLR...ejr4",
+      "action": "Buy More",
+      "token": "CASH",
+      "usd": 265.6969,
+      "age": "55m",
+      "tokenCaAbbrev": "CASH...CASH",
       "walletFull": "EJLRQADWeHEXP7opHWzQE9EW511vqiindU19csdMejr4"
     },
     {
       "wallet": "choo...cusx",
       "action": "Sell All",
-      "token": "0772",
-      "usd": -1.48142,
-      "age": "9m",
-      "tokenCaAbbrev": "AdhE...WrHB",
+      "token": "TOYS",
+      "usd": -0.48024254,
+      "age": "57m",
+      "tokenCaAbbrev": "CMfG...pump",
       "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "Sell All",
-      "token": "0772",
-      "usd": -51.952736,
-      "age": "38m",
-      "tokenCaAbbrev": "AdhE...WrHB",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "ABjY...PiM1",
-      "action": "Sell All",
-      "token": "jim",
-      "usd": 56.241918,
-      "age": "10m",
-      "tokenCaAbbrev": "seih...4udn",
-      "walletFull": "ABjY8hua5cD4Epefxvp92kqPLe8S3iyuuLMonyfFPiM1"
-    },
-    {
-      "wallet": "8zkg...sNsZ",
-      "action": "First Buy",
-      "token": "GOAT",
-      "usd": 210.98566,
-      "age": "10m",
-      "tokenCaAbbrev": "6bct...pump",
-      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "Sell All",
-      "token": "GROOM",
-      "usd": -37.856773,
-      "age": "10m",
-      "tokenCaAbbrev": "3PDV...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "7nW6...ryg9",
-      "action": "First Buy",
-      "token": "LunCoSim",
-      "usd": 148.0049,
-      "age": "11m",
-      "tokenCaAbbrev": "CW8d...pump",
-      "walletFull": "7nW67YpWyTD4YfoXe6j1oD5QRkocPpMVzCqq5bHTryg9"
-    },
-    {
-      "wallet": "378e...emrw",
-      "action": "Sell All",
-      "token": "OPEQ",
-      "usd": -192.66702,
-      "age": "11m",
-      "tokenCaAbbrev": "9tpH...pump",
-      "walletFull": "378eQ9psZWUDDth2VJgr6dfzJ3nCdW7NM4NsX5PUemrw"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "Sell All",
-      "token": "Petryk",
-      "usd": -2.9491026,
-      "age": "13m",
-      "tokenCaAbbrev": "7sL6...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "BEH8...t9gG",
-      "action": "Sell All",
-      "token": "RTC",
-      "usd": 4.7007879,
-      "age": "14m",
-      "tokenCaAbbrev": "58Da...pump",
-      "walletFull": "BEH8mjib9HmfhHZNghp3n3H4sSyRJKgY3oN1wNAwt9gG"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "Sell All",
-      "token": "RTC",
-      "usd": 5.1568385,
-      "age": "47m",
-      "tokenCaAbbrev": "58Da...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "First Buy",
-      "token": "Blood Sol",
-      "usd": 122.98151,
-      "age": "14m",
-      "tokenCaAbbrev": "DHQb...pump",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "D1ft...MUuF",
-      "action": "Sell All",
-      "token": "SCULTA",
-      "usd": -17.29634,
-      "age": "14m",
-      "tokenCaAbbrev": "7ThJ...pump",
-      "walletFull": "D1ft36iYtPpF3GdR7V1fLsyw2QzuRKRe7r2zZWSVMUuF"
-    },
-    {
-      "wallet": "AxV4...HV2S",
-      "action": "Sell All",
-      "token": "SCULTA",
-      "usd": 10.27063,
-      "age": "32m",
-      "tokenCaAbbrev": "7ThJ...pump",
-      "walletFull": "AxV4c7MyUTQWBTVWsymAQAaHodJRYxhckPUPJeYJHV2S"
-    },
-    {
-      "wallet": "BBXH...dgva",
-      "action": "Sell All",
-      "token": "SCULTA",
-      "usd": -55.136428,
-      "age": "32m",
-      "tokenCaAbbrev": "7ThJ...pump",
-      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
-    },
-    {
-      "wallet": "6GBk...cGRX",
-      "action": "Sell All",
-      "token": "PASTA",
-      "usd": -44.037395,
-      "age": "14m",
-      "tokenCaAbbrev": "D15q...rXzA",
-      "walletFull": "6GBk14gE2FJ4pqNzGAtCruaHzENyD2bYcbJgcsCacGRX"
-    },
-    {
-      "wallet": "5nYx...X4Jn",
-      "action": "Sell All",
-      "token": "PASTA",
-      "usd": 22.342104,
-      "age": "17m",
-      "tokenCaAbbrev": "D15q...rXzA",
-      "walletFull": "5nYxRCYDsdzmzs5fpBgT2dv8LdSkycXFsyj67rqiX4Jn"
-    },
-    {
-      "wallet": "8zkg...sNsZ",
-      "action": "Sell All",
-      "token": "Jesus",
-      "usd": -5.1885649,
-      "age": "14m",
-      "tokenCaAbbrev": "4xKm...pump",
-      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Buy More",
-      "token": "KEKIUS",
-      "usd": 289.48099,
-      "age": "14m",
-      "tokenCaAbbrev": "7Hhw...YL3W",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "8zkg...sNsZ",
-      "action": "Sell All",
-      "token": "SPC",
-      "usd": -289.47437,
-      "age": "15m",
-      "tokenCaAbbrev": "6mfU...ETCH",
-      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Sell Partial",
-      "token": "META",
-      "usd": 0.23115179,
-      "age": "15m",
-      "tokenCaAbbrev": "META...LEDd",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Sell All",
-      "token": "Noir",
-      "usd": -10.650194,
-      "age": "15m",
-      "tokenCaAbbrev": "DfnY...pump",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Sell Partial",
-      "token": "METAx",
-      "usd": 72.156365,
-      "age": "15m",
-      "tokenCaAbbrev": "Xsa6...o5Zu",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "choo...cusx",
-      "action": "Sell All",
-      "token": "Ultron",
-      "usd": -5.8053619,
-      "age": "15m",
-      "tokenCaAbbrev": "D7Ew...pump",
-      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
-    },
-    {
-      "wallet": "7B7J...7hJi",
-      "action": "Sell Partial",
-      "token": "DARWIN",
-      "usd": 38.418869,
-      "age": "15m",
-      "tokenCaAbbrev": "8KCb...HSNi",
-      "walletFull": "7B7Jzhas4ZzJmY9KV961pEsFkzWc7jWWwgd1qJDc7hJi"
-    },
-    {
-      "wallet": "7B7J...7hJi",
-      "action": "Sell Partial",
-      "token": "FRONTIER",
-      "usd": 37.172412,
-      "age": "15m",
-      "tokenCaAbbrev": "58Qy...fUhZ",
-      "walletFull": "7B7Jzhas4ZzJmY9KV961pEsFkzWc7jWWwgd1qJDc7hJi"
-    },
-    {
-      "wallet": "8zkg...sNsZ",
-      "action": "Sell All",
-      "token": "WELP",
-      "usd": 75.830307,
-      "age": "16m",
-      "tokenCaAbbrev": "5boW...pump",
-      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
-    },
-    {
-      "wallet": "AybH...Je7u",
-      "action": "Buy More",
-      "token": "TWO",
-      "usd": 200.09068,
-      "age": "16m",
-      "tokenCaAbbrev": "7jHG...pump",
-      "walletFull": "AybH2JRhbNzPbvKmgd594nKuW5FS1nJZh5X7z1RDJe7u"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Buy More",
-      "token": "TSLAx",
-      "usd": 124.46274,
-      "age": "17m",
-      "tokenCaAbbrev": "XsDo...HzoB",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "First Buy",
-      "token": "tap",
-      "usd": 122.88209,
-      "age": "17m",
-      "tokenCaAbbrev": "3QRc...pump",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "D1ft...MUuF",
-      "action": "Sell All",
-      "token": "bot",
-      "usd": 19.77728,
-      "age": "17m",
-      "tokenCaAbbrev": "HNMp...vDpE",
-      "walletFull": "D1ft36iYtPpF3GdR7V1fLsyw2QzuRKRe7r2zZWSVMUuF"
-    },
-    {
-      "wallet": "8zkg...sNsZ",
-      "action": "Sell All",
-      "token": "boids",
-      "usd": -4.8005481,
-      "age": "20m",
-      "tokenCaAbbrev": "8sQj...pump",
-      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
-    },
-    {
-      "wallet": "7Q8r...TpTs",
-      "action": "First Buy",
-      "token": "OPENAI",
-      "usd": 177.33227,
-      "age": "20m",
-      "tokenCaAbbrev": "6oEv...af1B",
-      "walletFull": "7Q8rvHKi1brA49epwVyinrqX6rMKZxZqW1FoUgpXTpTs"
-    },
-    {
-      "wallet": "6N9G...ufuE",
-      "action": "Sell Partial",
-      "token": "Jesus",
-      "usd": -177.72451,
-      "age": "21m",
-      "tokenCaAbbrev": "4nud...pump",
-      "walletFull": "6N9GrxaJoxzxjsBvRAa5UVDEmWHz3PvNjsjqqVzaufuE"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "First Buy",
-      "token": "mameshiba",
-      "usd": 41.371083,
-      "age": "21m",
-      "tokenCaAbbrev": "5iRq...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "ABjY...PiM1",
-      "action": "Sell All",
-      "token": "SPCX",
-      "usd": -283.46264,
-      "age": "22m",
-      "tokenCaAbbrev": "SPCX...imGb",
-      "walletFull": "ABjY8hua5cD4Epefxvp92kqPLe8S3iyuuLMonyfFPiM1"
-    },
-    {
-      "wallet": "ABjY...PiM1",
-      "action": "Sell All",
-      "token": "KEKIUS",
-      "usd": -126.39799,
-      "age": "22m",
-      "tokenCaAbbrev": "5TKT...dmxC",
-      "walletFull": "ABjY8hua5cD4Epefxvp92kqPLe8S3iyuuLMonyfFPiM1"
-    },
-    {
-      "wallet": "ABjY...PiM1",
-      "action": "Sell Partial",
-      "token": "MUSK",
-      "usd": -125.3657,
-      "age": "22m",
-      "tokenCaAbbrev": "MUSK...sd9a",
-      "walletFull": "ABjY8hua5cD4Epefxvp92kqPLe8S3iyuuLMonyfFPiM1"
-    },
-    {
-      "wallet": "ABjY...PiM1",
-      "action": "Sell All",
-      "token": "KEKIUS",
-      "usd": -268.38311,
-      "age": "22m",
-      "tokenCaAbbrev": "5bJb...pump",
-      "walletFull": "ABjY8hua5cD4Epefxvp92kqPLe8S3iyuuLMonyfFPiM1"
-    },
-    {
-      "wallet": "Grr7...QnKx",
-      "action": "Sell Partial",
-      "token": "MITNC",
-      "usd": -19.663591,
-      "age": "22m",
-      "tokenCaAbbrev": "Gav8...pump",
-      "walletFull": "Grr7Q7r7M61FWwADjzPQTWyQhaPpjXvhMhworW6gQnKx"
-    },
-    {
-      "wallet": "miglances",
-      "action": "Sell All",
-      "token": "MITNC",
-      "usd": -88.13196,
-      "age": "49m",
-      "tokenCaAbbrev": "Gav8...pump",
-      "walletFull": "8sZvekak69SRU6yFNJFhg56VTouYGYebd23BLXEXjdmv"
-    },
-    {
-      "wallet": "BBXH...dgva",
-      "action": "Sell All",
-      "token": "APEWIRE",
-      "usd": 4.7907813,
-      "age": "22m",
-      "tokenCaAbbrev": "DH8F...pump",
-      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
-    },
-    {
-      "wallet": "choo...cusx",
-      "action": "Sell All",
-      "token": "Natasha",
-      "usd": -2.548563,
-      "age": "22m",
-      "tokenCaAbbrev": "CqBm...pump",
-      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
-    },
-    {
-      "wallet": "choo...cusx",
-      "action": "Sell All",
-      "token": "ALLOWS",
-      "usd": 3.3638926,
-      "age": "23m",
-      "tokenCaAbbrev": "F4mY...pump",
-      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
-    },
-    {
-      "wallet": "D9Ui...q6LS",
-      "action": "Sell All",
-      "token": "ALLOWS",
-      "usd": -47.970228,
-      "age": "25m",
-      "tokenCaAbbrev": "F4mY...pump",
-      "walletFull": "D9UiteKBjbVp8UYGRSKi4fJRsXYp8Csk7zcrnaCvq6LS"
-    },
-    {
-      "wallet": "D9Ui...q6LS",
-      "action": "Sell All",
-      "token": "Falcon512",
-      "usd": 5.1348239,
-      "age": "23m",
-      "tokenCaAbbrev": "FGcq...pump",
-      "walletFull": "D9UiteKBjbVp8UYGRSKi4fJRsXYp8Csk7zcrnaCvq6LS"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Sell Partial",
-      "token": "Doomscroll",
-      "usd": 91.062003,
-      "age": "23m",
-      "tokenCaAbbrev": "EGxZ...pump",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "choo...cusx",
-      "action": "Sell All",
-      "token": "RIFFLE",
-      "usd": 3.0383636,
-      "age": "24m",
-      "tokenCaAbbrev": "CNXb...pump",
-      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Sell All",
-      "token": "Sculta",
-      "usd": 5.2701112,
-      "age": "25m",
-      "tokenCaAbbrev": "6dhg...pump",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "5nYx...X4Jn",
-      "action": "Sell All",
-      "token": "Yobu",
-      "usd": 28.210852,
-      "age": "25m",
-      "tokenCaAbbrev": "HSg4...MkXS",
-      "walletFull": "5nYxRCYDsdzmzs5fpBgT2dv8LdSkycXFsyj67rqiX4Jn"
-    },
-    {
-      "wallet": "8zkg...sNsZ",
-      "action": "Sell Partial",
-      "token": "SAPLING",
-      "usd": -1043.4889,
-      "age": "26m",
-      "tokenCaAbbrev": "BZFY...B96W",
-      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
-    },
-    {
-      "wallet": "6GBk...cGRX",
-      "action": "Sell All",
-      "token": "REAPER",
-      "usd": -32.649619,
-      "age": "26m",
-      "tokenCaAbbrev": "867j...BAGS",
-      "walletFull": "6GBk14gE2FJ4pqNzGAtCruaHzENyD2bYcbJgcsCacGRX"
-    },
-    {
-      "wallet": "5nYx...X4Jn",
-      "action": "Sell All",
-      "token": "REAPER",
-      "usd": -57.301774,
-      "age": "26m",
-      "tokenCaAbbrev": "867j...BAGS",
-      "walletFull": "5nYxRCYDsdzmzs5fpBgT2dv8LdSkycXFsyj67rqiX4Jn"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "Sell All",
-      "token": "BBLX",
-      "usd": -95.059441,
-      "age": "26m",
-      "tokenCaAbbrev": "FTm1...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "D9Ui...q6LS",
-      "action": "Sell All",
-      "token": "OPKO",
-      "usd": -5.9541329,
-      "age": "27m",
-      "tokenCaAbbrev": "CCjr...pump",
-      "walletFull": "D9UiteKBjbVp8UYGRSKi4fJRsXYp8Csk7zcrnaCvq6LS"
-    },
-    {
-      "wallet": "BEH8...t9gG",
-      "action": "Sell All",
-      "token": "cabals",
-      "usd": 12.798673,
-      "age": "28m",
-      "tokenCaAbbrev": "8cT7...pump",
-      "walletFull": "BEH8mjib9HmfhHZNghp3n3H4sSyRJKgY3oN1wNAwt9gG"
-    },
-    {
-      "wallet": "yyy9...12tM",
-      "action": "Sell All",
-      "token": "cabals",
-      "usd": 58.400596,
-      "age": "34m",
-      "tokenCaAbbrev": "8cT7...pump",
-      "walletFull": "yyy9f6VNrgWtqm575DJvT5ava9S5xQRhqaKsY7K12tM"
-    },
-    {
-      "wallet": "2NUr...1iUS",
-      "action": "Sell All",
-      "token": "cabals",
-      "usd": -15.696998,
-      "age": "47m",
-      "tokenCaAbbrev": "8cT7...pump",
-      "walletFull": "2NUrQm9WX5oLD3FHS7cCSPaiyowrKKeVWBZ8ZE4g1iUS"
-    },
-    {
-      "wallet": "D9Ui...q6LS",
-      "action": "Sell All",
-      "token": "cheesemas",
-      "usd": 14.715375,
-      "age": "29m",
-      "tokenCaAbbrev": "AMjJ...pump",
-      "walletFull": "D9UiteKBjbVp8UYGRSKi4fJRsXYp8Csk7zcrnaCvq6LS"
-    },
-    {
-      "wallet": "D9Ui...q6LS",
-      "action": "Sell Partial",
-      "token": "Cheese",
-      "usd": 19.445565,
-      "age": "29m",
-      "tokenCaAbbrev": "5kMe...pump",
-      "walletFull": "D9UiteKBjbVp8UYGRSKi4fJRsXYp8Csk7zcrnaCvq6LS"
-    },
-    {
-      "wallet": "8zkg...sNsZ",
-      "action": "Sell All",
-      "token": "Ladder",
-      "usd": -2.6116102,
-      "age": "30m",
-      "tokenCaAbbrev": "4MXB...pump",
-      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "Sell All",
-      "token": "BANKRUPT",
-      "usd": -36.300122,
-      "age": "31m",
-      "tokenCaAbbrev": "kLgu...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "5nYx...X4Jn",
-      "action": "Sell All",
-      "token": "Yobu",
-      "usd": -4.4976036,
-      "age": "31m",
-      "tokenCaAbbrev": "DucL...pump",
-      "walletFull": "5nYxRCYDsdzmzs5fpBgT2dv8LdSkycXFsyj67rqiX4Jn"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "First Buy",
-      "token": "PI",
-      "usd": -6.9112753,
-      "age": "31m",
-      "tokenCaAbbrev": "9naA...3rXq",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "First Buy",
-      "token": "CROWD",
-      "usd": 44.901152,
-      "age": "31m",
-      "tokenCaAbbrev": "J9X5...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
     },
     {
       "wallet": "3g2F...PGy6",
-      "action": "Sell Partial",
-      "token": "OBLIT",
-      "usd": 3.1959783,
-      "age": "31m",
-      "tokenCaAbbrev": "6tnF...rKgR",
+      "action": "Buy More",
+      "token": "JIMMY",
+      "usd": 184.90011,
+      "age": "57m",
+      "tokenCaAbbrev": "38M2...pump",
       "walletFull": "3g2F7irx7NJwX5GJ97vAdohnyD6JGU5brKH4gJpwPGy6"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Buy More",
-      "token": "MCDx",
-      "usd": 14.94251,
-      "age": "33m",
-      "tokenCaAbbrev": "XsqE...AWT2",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Buy More",
-      "token": "McBot",
-      "usd": 14.374708,
-      "age": "33m",
-      "tokenCaAbbrev": "9S6q...FV9x",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Buy More",
-      "token": "SATOSHI",
-      "usd": 4.9793679,
-      "age": "33m",
-      "tokenCaAbbrev": "BpVd...vUCd",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "choo...cusx",
-      "action": "Sell All",
-      "token": "Alilo",
-      "usd": -1.0217018,
-      "age": "34m",
-      "tokenCaAbbrev": "4tbT...pump",
-      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
-    },
-    {
-      "wallet": "8zkg...sNsZ",
-      "action": "Sell All",
-      "token": "ULTRON",
-      "usd": -59.059251,
-      "age": "34m",
-      "tokenCaAbbrev": "BLMf...pump",
-      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "Sell All",
-      "token": "REC",
-      "usd": -126.5772,
-      "age": "35m",
-      "tokenCaAbbrev": "2BEo...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Sell Partial",
-      "token": "FKR",
-      "usd": 90.522727,
-      "age": "35m",
-      "tokenCaAbbrev": "2UHt...pump",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "8zkg...sNsZ",
-      "action": "Sell All",
-      "token": "GPRO",
-      "usd": -43.653879,
-      "age": "36m",
-      "tokenCaAbbrev": "CUHZ...pump",
-      "walletFull": "8zkgFGVZrDLieViwqiXFCydSX6WL5hsxmUu55yBdsNsZ"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Sell Partial",
-      "token": "FKR",
-      "usd": 90.816845,
-      "age": "36m",
-      "tokenCaAbbrev": "Hn8d...pump",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "First Buy",
-      "token": "Krillion",
-      "usd": 59.043644,
-      "age": "36m",
-      "tokenCaAbbrev": "7zV4...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "EtZW...Dyre",
-      "action": "Sell All",
-      "token": "FKR",
-      "usd": -5.6352571,
-      "age": "37m",
-      "tokenCaAbbrev": "9jgn...pump",
-      "walletFull": "EtZWfmdyziLMK4kwYs56DWEz4Gfj1z7oDs4XPKGDyre"
-    },
-    {
-      "wallet": "BEH8...t9gG",
-      "action": "Sell All",
-      "token": "Yobu",
-      "usd": -12.283744,
-      "age": "38m",
-      "tokenCaAbbrev": "4RF2...pump",
-      "walletFull": "BEH8mjib9HmfhHZNghp3n3H4sSyRJKgY3oN1wNAwt9gG"
-    },
-    {
-      "wallet": "D1ft...MUuF",
-      "action": "Sell All",
-      "token": "Yobu",
-      "usd": 118.44117,
-      "age": "42m",
-      "tokenCaAbbrev": "4RF2...pump",
-      "walletFull": "D1ft36iYtPpF3GdR7V1fLsyw2QzuRKRe7r2zZWSVMUuF"
-    },
-    {
-      "wallet": "AxV4...HV2S",
-      "action": "Sell All",
-      "token": "Yobu",
-      "usd": -260.85842,
-      "age": "49m",
-      "tokenCaAbbrev": "4RF2...pump",
-      "walletFull": "AxV4c7MyUTQWBTVWsymAQAaHodJRYxhckPUPJeYJHV2S"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "First Buy",
-      "token": "Giftmas",
-      "usd": 36.136609,
-      "age": "40m",
-      "tokenCaAbbrev": "ECCW...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "37Xk...yTzg",
-      "action": "Sell All",
-      "token": "timmy",
-      "usd": -12.870459,
-      "age": "41m",
-      "tokenCaAbbrev": "TiMS...JXNw",
-      "walletFull": "37Xk6krsEGnmmGyDWZjFfwqe1NPpz3jtYLbWppG4yTzg"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "Sell All",
-      "token": "笨笨",
-      "usd": -9.0461613,
-      "age": "41m",
-      "tokenCaAbbrev": "5x9E...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "BBXH...dgva",
-      "action": "Sell Partial",
-      "token": "RECOIL",
-      "usd": -36.223282,
-      "age": "43m",
-      "tokenCaAbbrev": "rJ4B...pump",
-      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
-    },
-    {
-      "wallet": "5nYx...X4Jn",
-      "action": "Sell All",
-      "token": "BUCKAROOS",
-      "usd": -61.921057,
-      "age": "45m",
-      "tokenCaAbbrev": "eNeM...pump",
-      "walletFull": "5nYxRCYDsdzmzs5fpBgT2dv8LdSkycXFsyj67rqiX4Jn"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "Sell All",
-      "token": "FuckDario",
-      "usd": -45.578874,
-      "age": "47m",
-      "tokenCaAbbrev": "4eJt...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "AxV4...HV2S",
-      "action": "Sell All",
-      "token": "KABBALAH",
-      "usd": -12.638801,
-      "age": "47m",
-      "tokenCaAbbrev": "2JnX...pump",
-      "walletFull": "AxV4c7MyUTQWBTVWsymAQAaHodJRYxhckPUPJeYJHV2S"
-    },
-    {
-      "wallet": "AxV4...HV2S",
-      "action": "Sell Partial",
-      "token": "ANT",
-      "usd": 1.197682,
-      "age": "47m",
-      "tokenCaAbbrev": "ANTB...AyNe",
-      "walletFull": "AxV4c7MyUTQWBTVWsymAQAaHodJRYxhckPUPJeYJHV2S"
-    },
-    {
-      "wallet": "9G2m...BLs9",
-      "action": "Buy More",
-      "token": "ZAP",
-      "usd": 277.0891,
-      "age": "47m",
-      "tokenCaAbbrev": "DL5A...pump",
-      "walletFull": "9G2mPdc8JtRzPzgxEZ9DozrLWwJ1Mr1AKn4ixKj2BLs9"
-    },
-    {
-      "wallet": "9G2m...BLs9",
-      "action": "Sell Partial",
-      "token": "DAUNTLESS",
-      "usd": 0.0884027,
-      "age": "48m",
-      "tokenCaAbbrev": "EjHF...UKYa",
-      "walletFull": "9G2mPdc8JtRzPzgxEZ9DozrLWwJ1Mr1AKn4ixKj2BLs9"
-    },
-    {
-      "wallet": "7CLz...YWE5",
-      "action": "First Buy",
-      "token": "auracat",
-      "usd": 65.027237,
-      "age": "49m",
-      "tokenCaAbbrev": "EY1T...pump",
-      "walletFull": "7CLzVtmwaUvSFoxT5tvpWZEyFe1kP14mWcQofb8FYWE5"
-    },
-    {
-      "wallet": "choo...cusx",
-      "action": "Sell All",
-      "token": "PROS",
-      "usd": -9.3610648,
-      "age": "50m",
-      "tokenCaAbbrev": "2Uwt...pump",
-      "walletFull": "choomrEHAFg4t1iTytnzHsLnA4rmgTCXqbabMsocusx"
-    },
-    {
-      "wallet": "BBXH...dgva",
-      "action": "First Buy",
-      "token": "AETAS",
-      "usd": 59.841975,
-      "age": "50m",
-      "tokenCaAbbrev": "Gtzf...pump",
-      "walletFull": "BBXHU6fAmAP14kUpDL8cD2WCMdEH9cNtQNZ2TR8xdgva"
     }
   ]
 }
